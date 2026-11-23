@@ -1,16 +1,20 @@
 from __future__ import annotations
 
 import datetime as dt
-import shutil
-from collections.abc import Callable, Iterable
+from collections.abc import Iterable
 from decimal import Decimal
 from pathlib import Path
 from typing import TYPE_CHECKING, cast
 
 import pytest
 
+from tests.helpers import TreePaths
+
 if TYPE_CHECKING:
-    from _pytest.fixtures import FixtureRequest
+    from tests.helpers import WriteTestTree
+
+
+collect_ignore = ["data"]
 
 
 def pytest_make_parametrize_id(
@@ -36,46 +40,42 @@ def data_dir() -> Path:
 
 
 @pytest.fixture
-def project(tmp_path: Path, request: FixtureRequest, data_dir: Path) -> Path:
-    """Copy the selected test data into a temporary project.
+def write_test_tree(tmp_path: Path) -> WriteTestTree[TreePaths]:
+    """Create the requested files and directories in a temporary project.
 
     Returns:
-        The temporary project directory.
-    """
-    topic = request.path.stem.removeprefix("test_")
-    default = request.node.name.removeprefix("test_")
-    if topic == "config":
-        default = default.removeprefix("load_config_")
-    case = cast("str", getattr(request, "param", default))
-    source = data_dir / topic / case
-    if source.is_dir():
-        shutil.copytree(source, tmp_path, dirs_exist_ok=True)
-    else:
-        shutil.copyfile(source.with_suffix(".toml"), tmp_path / "pyproject.toml")
-    return tmp_path
-
-
-@pytest.fixture
-def project_tree(tmp_path: Path) -> Callable[..., tuple[Path, ...]]:
-    """Create a project containing the requested files and directories.
-
-    Returns:
-        A factory for temporary project trees.
+        A factory that returns the project directory.
     """
 
-    def create(
-        *files: str,
+    def write(
+        *files: str | tuple[str, str],
         directories: tuple[str, ...] = (),
-        root: Path | None = None,
-    ) -> tuple[Path, ...]:
-        project = root if root is not None else tmp_path / "project"
+    ) -> TreePaths:
+        project = tmp_path / "project"
         project.mkdir(exist_ok=True)
-        for directory in directories:
-            (project / directory).mkdir(parents=True, exist_ok=True)
-        for file in files:
-            path = project / file
-            path.parent.mkdir(parents=True, exist_ok=True)
-            path.touch()
-        return (project, *(project / file for file in files))
+        created_dirs: list[Path] = []
+        created_files: list[Path] = []
 
-    return create
+        def contained_path(name: str) -> Path:
+            path = (project / name).resolve()
+            if not path.is_relative_to(tmp_path.resolve()):
+                msg = f"Test tree path escapes temporary directory: {name}"
+                raise ValueError(msg)
+            return path
+
+        for directory in directories:
+            path = contained_path(directory)
+            path.mkdir(parents=True, exist_ok=True)
+            created_dirs.append(path)
+        for entry in files:
+            name, contents = (entry, None) if isinstance(entry, str) else entry
+            path = contained_path(name)
+            path.parent.mkdir(parents=True, exist_ok=True)
+            if contents is None:
+                path.touch()
+            else:
+                path.write_text(contents, encoding="utf-8")
+            created_files.append(path)
+        return TreePaths(project, tuple(created_files), tuple(created_dirs))
+
+    return write

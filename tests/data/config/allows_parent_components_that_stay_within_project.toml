@@ -1,3 +1,0 @@
-# Allow parent components that remain inside the project.
-[tool.coverage-isolate.test-roots]
-"src/../tests" = "tests"

@@ -1,3 +1,0 @@
-# Reject the unknown source-roots setting.
-[tool.coverage-isolate]
-source-roots = ["src"]

@@ -1,3 +1,0 @@
-# Reject a source path outside the project.
-[tool.coverage-isolate.test-paths]
-"../source.py" = "tests/test.py"

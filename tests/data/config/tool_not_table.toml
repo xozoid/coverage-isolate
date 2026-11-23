@@ -1,2 +1,0 @@
-# Reject a tool value that is not a table.
-tool = 'not a table'

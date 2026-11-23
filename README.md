@@ -28,6 +28,24 @@ mapping will use pytest's `testpaths` by default, falling back to `tests` when i
 unset. Configuration validation is available; source discovery, test mapping, and
 coverage execution are still in progress.
 
+## Test-file contexts
+
+`pytest --iso` starts pytest-cov and records coverage under test-file contexts. Inspect
+them with `coverage json --show-contexts`. Per-file reports aren't yet implemented. Test
+setup, calls, and teardown use the current test file's context. A session or module
+fixture's finalizer uses the context of the test that triggers its teardown, which may
+be a different file from the one that created it. Collection-time execution has no
+test-file context. Tests share normal pytest process and fixture state.
+
+Isolation can't be combined with `--cov-context`, `--cov-append`, or Coverage.py's
+`dynamic_context`. Appended data could make an old context appear to belong to the
+current run. The `sysmon` coverage core is currently rejected because it can omit
+contexts for shared lines; use `COVERAGE_CORE=ctrace pytest --iso` if that core is
+selected. Validation warns about test files without a recorded context: they may not
+execute measured code, or their coverage collection may be incomplete. That can mean
+either its tests didn't execute code included by the coverage configuration or coverage
+collection was incomplete.
+
 For shell completion, install the optional extra with
 `pip install 'coverage-isolate[completion]'`. In Bash, enable completion with:
 

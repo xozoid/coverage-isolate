@@ -60,6 +60,15 @@ typeCheckingMode = "strict"
 venv = ".venv"
 venvPath = "."
 
+[[tool.basedpyright.executionEnvironments]]
+extraPaths = ["."]
+reportUnknownArgumentType = "warning"
+reportUnknownLambdaType = "warning"
+reportUnknownMemberType = "warning"
+reportUnknownParameterType = "warning"
+reportUnknownVariableType = "warning"
+root = "tests"
+
 [tool.codespell]
 skip = "node_modules,tests/data"
 
