@@ -69,7 +69,10 @@ npm ci
 for env_file in .env .env.leave; do
   if [ ! -e "$env_file" ]; then
     case "$env_file" in
-    .env) printf '. "%s/.venv/bin/activate"\n' "$repo_root" >"$env_file" ;;
+    .env)
+      quoted_repo_root=$(printf '%s' "$repo_root" | sed 's/["\\$`]/\\&/g')
+      printf '. "%s/.venv/bin/activate"\n' "$quoted_repo_root" >"$env_file"
+      ;;
     .env.leave) printf '%s\n' 'deactivate' >"$env_file" ;;
     esac
     printf 'Created %s\n' "$env_file"

@@ -39,12 +39,13 @@ test-file context. Tests share normal pytest process and fixture state.
 
 Isolation can't be combined with `--cov-context`, `--cov-append`, or Coverage.py's
 `dynamic_context`. Appended data could make an old context appear to belong to the
-current run. The `sysmon` coverage core is currently rejected because it can omit
-contexts for shared lines; use `COVERAGE_CORE=ctrace pytest --iso` if that core is
-selected. Validation warns about test files without a recorded context: they may not
-execute measured code, or their coverage collection may be incomplete. That can mean
-either its tests didn't execute code included by the coverage configuration or coverage
-collection was incomplete.
+current run. Isolation selects the `ctrace` coverage core when no core is configured.
+The `sysmon` core is rejected because it can omit contexts for shared lines; use
+`COVERAGE_CORE=ctrace pytest --iso` if that core is selected. Test files outside the
+pytest root use their resolved absolute paths as contexts. Validation warns about test
+files without a recorded context: they may not execute measured code, or their coverage
+collection may be incomplete. That can mean either its tests didn't execute code
+included by the coverage configuration or coverage collection was incomplete.
 
 For shell completion, install the optional extra with
 `pip install 'coverage-isolate[completion]'`. In Bash, enable completion with:

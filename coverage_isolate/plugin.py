@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 from typing import TYPE_CHECKING, Protocol, cast
 
 import coverage
@@ -55,12 +56,73 @@ def pytest_load_initial_conftests(
 
     Yields:
         Control to pytest's initial configuration hooks.
+
+    Raises:
+        pytest.UsageError: If isolation selects an unsupported coverage core.
     """
     options = early_config.known_args_namespace
-    if getattr(options, "iso", False) and not getattr(options, "cov_source", None):
-        args.append("--cov")
+    if not getattr(options, "iso", False):
+        yield
+        return
+
+    if not getattr(options, "cov_source", None):
+        separator = args.index("--") if "--" in args else len(args)
+        args.insert(separator, "--cov")
         options.cov_source = [True]
+    configured_core = _validate_early_options(early_config)
+    selected_core = os.environ.get("COVERAGE_CORE", configured_core)
+    if selected_core == "sysmon":
+        msg = (
+            "--iso cannot use coverage.py's sysmon core: it can omit test-file "
+            "contexts; select the ctrace core with COVERAGE_CORE=ctrace"
+        )
+        raise pytest.UsageError(msg)
+    if selected_core is None:
+        os.environ["COVERAGE_CORE"] = "ctrace"
     yield
+
+
+def _validate_early_options(config: pytest.Config) -> str | None:
+    """Reject isolation settings before pytest-cov can erase prior data.
+
+    Returns:
+        The configured coverage core, if one was selected.
+
+    Raises:
+        pytest.UsageError: If coverage settings conflict with isolation.
+    """
+    options = config.known_args_namespace
+    try:
+        load_config(config.rootpath)
+    except exc.ConfigurationError as error:
+        raise pytest.UsageError(str(error)) from error
+    if getattr(options, "cov_context", None):
+        msg = "--iso cannot be combined with pytest-cov's --cov-context"
+        raise pytest.UsageError(msg)
+    if getattr(options, "cov_append", False):
+        msg = (
+            "--iso cannot be combined with --cov-append: existing coverage "
+            "contexts cannot validate the current test run"
+        )
+        raise pytest.UsageError(msg)
+    try:
+        config_file = cast("str | bool", getattr(options, "cov_config", True))
+        cov = coverage.Coverage(config_file=config_file)
+        dynamic_context = cov.get_option("run:dynamic_context")
+        configured_core_value = getattr(cov.config, "core", None)
+        configured_core = (
+            configured_core_value if isinstance(configured_core_value, str) else None
+        )
+    except (coverage.CoverageException, TypeError) as error:
+        msg = f"Could not inspect coverage configuration: {error}"
+        raise pytest.UsageError(msg) from error
+    if dynamic_context:
+        msg = (
+            "--iso cannot be combined with coverage.py's run:dynamic_context; "
+            "disable that setting to use test-file contexts"
+        )
+        raise pytest.UsageError(msg)
+    return configured_core
 
 
 def pytest_configure(config: _Config) -> None:
@@ -146,13 +208,12 @@ def pytest_sessionfinish(session: pytest.Session) -> None:
         for line_contexts in data.contexts_by_lineno(filename).values()
         for context in line_contexts
     }
+    static_context = cov.get_option("run:context")
     missing = sorted(
         expected
         for expected in contexts
-        if not any(
-            recorded == expected or recorded.endswith(f"|{expected}")
-            for recorded in measured
-        )
+        if (f"{static_context}|{expected}" if static_context else expected)
+        not in measured
     )
     if missing:
         reporter = session.config.pluginmanager.get_plugin("terminalreporter")
@@ -188,7 +249,11 @@ def pytest_runtest_protocol(
         msg = "--iso requires active coverage; use pytest-cov's --cov option"
         raise pytest.UsageError(msg)
 
-    context = item.path.resolve().relative_to(item.config.rootpath.resolve()).as_posix()
+    resolved_path = item.path.resolve()
+    try:
+        context = resolved_path.relative_to(item.config.rootpath.resolve()).as_posix()
+    except ValueError:
+        context = resolved_path.as_posix()
     if CONTEXTS_KEY in item.config.stash:
         item.config.stash[CONTEXTS_KEY].add(context)
     try:

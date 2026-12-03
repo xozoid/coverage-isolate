@@ -16,20 +16,20 @@ if TYPE_CHECKING:
     [
         (
             "passes",
-            {1: set(), 2: {"tests/test_add.py", "tests/test_subtract.py"}},
-            {1: set(), 4: set(), 5: {"tests/test_subtract.py"}},
+            {1: set[str](), 2: {"tests/test_add.py", "tests/test_subtract.py"}},
+            {1: set[str](), 4: set[str](), 5: {"tests/test_subtract.py"}},
             0,
         ),
         (
             "fails-iso",
-            {1: set(), 2: {"tests/test_subtract.py"}},
-            {1: set(), 4: set(), 5: {"tests/test_subtract.py"}},
+            {1: set[str](), 2: {"tests/test_subtract.py"}},
+            {1: set[str](), 4: set[str](), 5: {"tests/test_subtract.py"}},
             0,
         ),
         (
             "fails-cov",
-            {1: set(), 2: {"tests/test_add.py"}},
-            {},
+            {1: set[str](), 2: {"tests/test_add.py"}},
+            dict[int, set[str]](),
             1,
         ),
     ],
