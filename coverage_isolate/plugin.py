@@ -138,7 +138,14 @@ def pytest_sessionfinish(session: pytest.Session) -> None:
         return
     data = coverage.CoverageData(basename=cov.config.data_file)
     data.read()
-    measured = data.measured_contexts()
+    # NOTE: Older Coverage.py versions can register contexts without recording any
+    # lines.
+    measured = {
+        context
+        for filename in data.measured_files()
+        for line_contexts in data.contexts_by_lineno(filename).values()
+        for context in line_contexts
+    }
     missing = sorted(
         expected
         for expected in contexts

@@ -5,7 +5,7 @@ from __future__ import annotations
 import shutil
 from dataclasses import dataclass, field
 from types import SimpleNamespace
-from typing import TYPE_CHECKING, cast
+from typing import TYPE_CHECKING, NamedTuple, cast
 
 import pytest
 from coverage import Coverage as CoverageType
@@ -141,36 +141,28 @@ def contexts(monkeypatch: pytest.MonkeyPatch) -> list[str]:
     return recorded
 
 
+class SessionFinishSetup(NamedTuple):
+    """Session and coverage data for finish-hook tests."""
+
+    session: pytest.Session
+    data: CoverageData
+
+
 @pytest.fixture
-def session_finish_setup(
-    plugin_config: PluginConfig,
-    monkeypatch: pytest.MonkeyPatch,
-) -> tuple[SimpleNamespace, set[str]]:
-    """Provide a session and mutable measured contexts for finish-hook tests.
+def session_finish_setup(plugin_config: PluginConfig) -> SessionFinishSetup:
+    """Provide a session and a real coverage data file for finish-hook tests.
 
     Returns:
         The session and its measured contexts.
     """
-    measured: set[str] = set()
-    plugin_config.stash[plugin.COVERAGE_KEY] = cast(
-        "CoverageType",
-        SimpleNamespace(config=SimpleNamespace(data_file=".coverage")),
+    data_file = str(plugin_config.rootpath / ".coverage")
+    cov = CoverageType(data_file=data_file, config_file=False)
+    plugin_config.stash[plugin.COVERAGE_KEY] = cov
+    session = cast(
+        "pytest.Session",
+        SimpleNamespace(config=plugin_config, exitstatus=pytest.ExitCode.OK),
     )
-
-    class CoverageData:
-        def __init__(self, *, basename: str) -> None:
-            assert basename == ".coverage"
-
-        def read(self) -> None:
-            pass
-
-        @staticmethod
-        def measured_contexts() -> set[str]:
-            return measured
-
-    monkeypatch.setattr(plugin.coverage, "CoverageData", CoverageData)
-    session = SimpleNamespace(config=plugin_config, exitstatus=pytest.ExitCode.OK)
-    return session, measured
+    return SessionFinishSetup(session, CoverageData(basename=data_file))
 
 
 def test_pytest_parser_accepts_isolation_options() -> None:
@@ -445,27 +437,34 @@ def test_runtest_protocol_resets_context_when_test_raises(
 
 def test_sessionfinish_accepts_a_recorded_test_file_context(
     plugin_config: PluginConfig,
-    session_finish_setup: tuple[SimpleNamespace, set[str]],
+    session_finish_setup: SessionFinishSetup,
 ) -> None:
-    session, measured = session_finish_setup
+    session, data = session_finish_setup
     expected = "tests/test_sample.py"
     plugin_config.stash[plugin.CONTEXTS_KEY] = {expected}
-    measured.add(expected)
+    data.set_context(expected)
+    data.add_lines({"measured.py": {1}})
+    data.write()
 
-    pytest_sessionfinish(cast("pytest.Session", session))
+    pytest_sessionfinish(session)
 
     assert session.exitstatus == pytest.ExitCode.OK
 
 
 @pytest.mark.parametrize("has_reporter", [True, False])
-def test_sessionfinish_warns_when_no_test_file_context_was_recorded(
+def test_sessionfinish_warns_when_a_context_has_no_measured_lines(
     plugin_config: PluginConfig,
-    session_finish_setup: tuple[SimpleNamespace, set[str]],
+    session_finish_setup: SessionFinishSetup,
     has_reporter: bool,
 ) -> None:
-    session, measured = session_finish_setup
-    plugin_config.stash[plugin.CONTEXTS_KEY] = {"tests/test_sample.py"}
-    measured.add("unrelated.py")
+    session, data = session_finish_setup
+    expected = "tests/test_sample.py"
+    plugin_config.stash[plugin.CONTEXTS_KEY] = {expected}
+    data.set_context(expected)
+    data.add_lines({"measured.py": set()})
+    data.set_context("unrelated.py")
+    data.add_lines({"measured.py": {1}})
+    data.write()
 
     class TerminalReporter:
         messages: list[str]
@@ -487,7 +486,7 @@ def test_sessionfinish_warns_when_no_test_file_context_was_recorded(
 
     plugin_config.pluginmanager = PluginManager()
 
-    pytest_sessionfinish(cast("pytest.Session", session))
+    pytest_sessionfinish(session)
 
     assert session.exitstatus == pytest.ExitCode.OK
     if has_reporter:
