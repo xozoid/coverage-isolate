@@ -7,12 +7,12 @@ cd "$repo_root"
 
 upgrade=0
 case "${1-}" in
-  "") ;;
-  --upgrade) upgrade=1 ;;
-  *)
-    printf 'Usage: %s [--upgrade]\n' "$0" >&2
-    exit 2
-    ;;
+"") ;;
+--upgrade) upgrade=1 ;;
+*)
+  printf 'Usage: %s [--upgrade]\n' "$0" >&2
+  exit 2
+  ;;
 esac
 if [ "$#" -gt 1 ]; then
   printf 'Usage: %s [--upgrade]\n' "$0" >&2
@@ -69,8 +69,11 @@ npm ci
 for env_file in .env .env.leave; do
   if [ ! -e "$env_file" ]; then
     case "$env_file" in
-      .env) printf '%s\n' '. .venv/bin/activate' > "$env_file" ;;
-      .env.leave) printf '%s\n' 'deactivate' > "$env_file" ;;
+    .env)
+      quoted_repo_root=$(printf '%s' "$repo_root" | sed 's/["\\$`]/\\&/g')
+      printf '. "%s/.venv/bin/activate"\n' "$quoted_repo_root" >"$env_file"
+      ;;
+    .env.leave) printf '%s\n' 'deactivate' >"$env_file" ;;
     esac
     printf 'Created %s\n' "$env_file"
   else

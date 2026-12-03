@@ -15,6 +15,8 @@ from coverage_isolate.cli import build_parser, main
 if TYPE_CHECKING:
     from pathlib import Path
 
+    from tests.helpers import TreePaths, WriteTestTree
+
 
 def test_parser_accepts_no_sources() -> None:
     args = build_parser().parse_args([])
@@ -101,10 +103,30 @@ def test_parser_accepts_sources_and_per_file_flag() -> None:
 
 @pytest.mark.xfail(strict=True, reason="Coverage execution is not implemented yet")
 def test_main_runs_tests_and_reports_selected_source_coverage(
-    project: Path,
+    write_test_tree: WriteTestTree[TreePaths],
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
+    project = write_test_tree(
+        (
+            "pyproject.toml",
+            """\
+[tool.pytest.ini_options]
+testpaths = ['tests']
+python_files = ["example_case.py"]
+""",
+        ),
+        ("src/example.py", "value = 1"),
+        (
+            "tests/example_case.py",
+            """\
+import runpy
+
+def test_example():
+    assert runpy.run_path('src/example.py')['value'] == 1
+""",
+        ),
+    ).root
     monkeypatch.chdir(project)
 
     result = main(["src/example.py"])
@@ -116,10 +138,19 @@ def test_main_runs_tests_and_reports_selected_source_coverage(
 
 
 def test_main_reports_invalid_project_configuration(
-    project: Path,
+    write_test_tree: WriteTestTree[TreePaths],
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
+    project = write_test_tree(
+        (
+            "pyproject.toml",
+            """\
+[tool.coverage-isolate]
+unknown-option = true
+""",
+        ),
+    ).root
     monkeypatch.chdir(project)
 
     result = main([])

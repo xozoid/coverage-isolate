@@ -9,8 +9,9 @@ import pytest
 from coverage_isolate.utils import resolve_path
 
 if TYPE_CHECKING:
-    from collections.abc import Callable
     from pathlib import Path
+
+    from tests.helpers import TreePaths, WriteTestTree
 
 
 class Error(Exception):
@@ -21,18 +22,10 @@ resolve = functools.partial(resolve_path, exc_type=Error)
 
 
 def test_resolve_path_uses_root_for_relative_path(
-    project_tree: Callable[..., tuple[Path, ...]],
+    write_test_tree: WriteTestTree[TreePaths],
 ) -> None:
-    root, path = project_tree("source.py")
+    root, (path,), _ = write_test_tree("source.py")
     resolved = resolve(root, "source.py")
-    assert resolved == path.resolve()
-
-
-def test_resolve_path_keeps_absolute_path(
-    project_tree: Callable[..., tuple[Path, ...]],
-) -> None:
-    root, path = project_tree("source.py")
-    resolved = resolve(root, path)
     assert resolved == path.resolve()
 
 
@@ -48,14 +41,12 @@ def test_resolve_path_requires_existing_path_by_default(tmp_path: Path) -> None:
         resolve(tmp_path, path, exc_type=Error)
 
 
-def test_resolve_path_rejects_path_outside_root(tmp_path: Path) -> None:
-    root = tmp_path / "project"
-    root.mkdir()
-    path = tmp_path / "outside.py"
-    path.touch()
-
+def test_resolve_path_rejects_path_outside_root(
+    write_test_tree: WriteTestTree[TreePaths],
+) -> None:
+    project, (path,), _ = write_test_tree("../outside.py")
     with pytest.raises(Error, match="outside the project root"):
-        resolve(root, path)
+        resolve(project, path)
 
 
 def test_resolve_path_uses_label_in_errors(tmp_path: Path) -> None:
@@ -69,9 +60,9 @@ def test_resolve_path_requires_file(tmp_path: Path) -> None:
 
 
 def test_resolve_path_accepts_file_when_required(
-    project_tree: Callable[..., tuple[Path, ...]],
+    write_test_tree: WriteTestTree[TreePaths],
 ) -> None:
-    root, path = project_tree("test_example.py")
+    root, (path,), _ = write_test_tree("test_example.py")
     assert resolve(root, path, is_file=True) == path
 
 
