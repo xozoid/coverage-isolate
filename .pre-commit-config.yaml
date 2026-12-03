@@ -3,7 +3,7 @@ default_stages: [pre-commit]
 exclude: ^tests/data/
 repos:
   - repo: https://github.com/charliermarsh/ruff-pre-commit
-    rev: v0.17.5
+    rev: v0.17.6
     hooks:
       - id: ruff-check
       - id: ruff-format
