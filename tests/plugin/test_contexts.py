@@ -18,13 +18,13 @@ if TYPE_CHECKING:
             "passes",
             {1: set[str](), 2: {"tests/test_add.py", "tests/test_subtract.py"}},
             {1: set[str](), 4: set[str](), 5: {"tests/test_subtract.py"}},
-            0,
+            1,
         ),
         (
             "fails-iso",
             {1: set[str](), 2: {"tests/test_subtract.py"}},
             {1: set[str](), 4: set[str](), 5: {"tests/test_subtract.py"}},
-            0,
+            1,
         ),
         (
             "fails-cov",

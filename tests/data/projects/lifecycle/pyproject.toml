@@ -1,3 +1,6 @@
 [tool.coverage.run]
 source = ["subject"]
 branch = true
+
+[tool.coverage-isolate.test-paths]
+"subject.py" = "tests"

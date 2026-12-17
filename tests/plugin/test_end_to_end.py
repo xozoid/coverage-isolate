@@ -17,19 +17,11 @@ if TYPE_CHECKING:
     [
         ("passes", [], True),
         ("passes", ["--cov"], True),
-        ("passes", ["--cov", "--iso"], True),
+        ("passes", ["--cov", "--iso"], False),
+        ("passes", ["--cov", "--iso", "--cov-fail-under=0"], True),
         ("fails-iso", [], True),
         ("fails-iso", ["--cov"], True),
-        pytest.param(
-            "fails-iso",
-            ["--cov", "--iso"],
-            False,
-            marks=pytest.mark.xfail(
-                strict=True,
-                raises=AssertionError,
-                reason="Per-file isolation reporting is not implemented yet",
-            ),
-        ),
+        ("fails-iso", ["--cov", "--iso"], False),
         ("fails-cov", [], True),
         ("fails-cov", ["--cov"], False),
         ("fails-cov", ["--cov", "--iso"], False),

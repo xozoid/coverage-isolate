@@ -25,17 +25,22 @@ source = ["coverage_isolate"]
 Source selection and file omissions use Coverage.py's settings, including `run.omit` and
 `report.omit`. Explicit test paths may be a single path or an array of paths. Test
 mapping will use pytest's `testpaths` by default, falling back to `tests` when it's
-unset. Configuration validation is available; source discovery, test mapping, and
-coverage execution are still in progress.
+unset. The CLI coverage workflows are still in progress.
 
 ## Test-file contexts
 
-`pytest --iso` starts pytest-cov and records coverage under test-file contexts. Inspect
-them with `coverage json --show-contexts`. Per-file reports aren't yet implemented. Test
-setup, calls, and teardown use the current test file's context. A session or module
+`pytest --iso` starts pytest-cov and reports each configured source file using coverage
+from its mapped test files. Use `--iso-source PATH` to limit the report to a source file
+or directory; the option can be repeated. The selected paths limit the report, not the
+tests pytest runs. Each row must meet Coverage.py's `fail_under` threshold. Mapped test
+files that weren't collected or have no recorded context are reported as unavailable.
+Inspect the recorded contexts with `coverage json --show-contexts`.
+
+Test setup, calls, and teardown use the current test file's context. A session or module
 fixture's finalizer uses the context of the test that triggers its teardown, which may
 be a different file from the one that created it. Collection-time execution has no
-test-file context. Tests share normal pytest process and fixture state.
+test-file context and doesn't contribute to isolated rows. Tests share normal pytest
+process and fixture state.
 
 Isolation can't be combined with `--cov-context`, `--cov-append`, or Coverage.py's
 `dynamic_context`. Appended data could make an old context appear to belong to the
