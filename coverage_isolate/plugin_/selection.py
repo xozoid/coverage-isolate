@@ -4,15 +4,19 @@ from __future__ import annotations
 
 from dataclasses import replace
 from pathlib import Path
-from typing import cast
+from typing import TYPE_CHECKING, cast
 
 import pytest
+from coverage.files import GlobMatcher
 
 import coverage_isolate.exceptions as exc
 from coverage_isolate.config import load_config
 from coverage_isolate.discovery import discover_sources
 from coverage_isolate.mapping import expand_test_targets, map_sources_to_tests
 from coverage_isolate.plugin_.state import SOURCE_TESTS_KEY
+
+if TYPE_CHECKING:
+    from coverage_isolate.config.types import CoverageIsolateConfig
 
 
 def finish_collection(session: pytest.Session) -> None:
@@ -99,13 +103,14 @@ def _resolve_source_tests(
         discovery_selections += tuple(
             project.project_root / source for source in directory_sources
         )
-    excluded_files = project.run_omit + (("__init__.py",) if not selections else ())
+    excluded_files = ("__init__.py",) if not selections else ()
     sources = discover_sources(
         project.project_root,
         discovery_selections,
         source_roots=source_roots,
         exclude_files=excluded_files,
     )
+    sources = _filter_omitted(sources, project)
     if not sources:
         msg = (
             "--iso found no source files; configure coverage run:source or "
@@ -117,3 +122,21 @@ def _resolve_source_tests(
         source: expand_test_targets(targets, collected_test_files, project.project_root)
         for source, targets in mappings.items()
     }
+
+
+def _filter_omitted(
+    sources: tuple[Path, ...],
+    project: CoverageIsolateConfig,
+) -> tuple[Path, ...]:
+    """Apply coverage.py's run and report omission patterns to sources.
+
+    Returns:
+        Sources not excluded by either setting.
+    """
+    patterns = (*project.run_omit, *(project.report_omit or ()))
+    matcher = GlobMatcher(
+        pattern
+        for omit in patterns
+        for pattern in (omit, str(project.project_root / omit))
+    )
+    return tuple(source for source in sources if not matcher.match(str(source)))

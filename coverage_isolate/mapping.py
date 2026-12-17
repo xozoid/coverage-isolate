@@ -108,13 +108,13 @@ def expand_test_targets(
     collected_test_files: Iterable[Path],
     root: Path,
 ) -> tuple[Path, ...]:
-    """Expand test files/directories to paths that contain collected test items.
+    """Expand directories to collected test files and retain file targets.
 
-    Directory selections expand only to collected item file paths. Uncollected
-    Python files and directories with no collected tests contribute nothing.
+    Directory selections expand only to collected item file paths. File targets
+    remain present even when uncollected, so reporting can flag missing contexts.
 
     Returns:
-        Sorted, unique collected test-file paths.
+        Sorted, unique test-file paths.
 
     """
     collected = {
@@ -125,8 +125,7 @@ def expand_test_targets(
     for raw_target in targets:
         target = resolve(root, raw_target, is_file_or_dir=True, label="test target")
         if target.is_file():
-            if target in collected:
-                expanded.add(target)
+            expanded.add(target)
         else:
             expanded.update(path for path in collected if path.is_relative_to(target))
     return tuple(sorted(expanded))

@@ -309,3 +309,48 @@ def test_collection_finish_reports_mapping_errors(
 
     with pytest.raises(pytest.UsageError, match="no mapping"):
         pytest_collection_finish(session)
+
+
+@pytest.mark.parametrize(
+    ("section", "pattern"),
+    [
+        ("run", "*/generated.py"),
+        ("run", "src/generated.py"),
+        ("report", "*/generated.py"),
+        ("report", "src/generated.py"),
+    ],
+)
+def test_coverage_omit_patterns_exclude_sources_before_mapping(
+    write_plugin_project: WriteTestTree[Path],
+    section: str,
+    pattern: str,
+) -> None:
+    project = write_plugin_project(
+        (
+            "pyproject.toml",
+            f"""\
+[tool.coverage.run]
+source = ["src"]
+[tool.coverage.{section}]
+omit = ["{pattern}"]
+[tool.coverage-isolate.test-paths]
+"src/kept.py" = "tests/test_kept.py"
+"""
+            if section != "run"
+            else f"""\
+[tool.coverage.run]
+source = ["src"]
+omit = ["{pattern}"]
+[tool.coverage-isolate.test-paths]
+"src/kept.py" = "tests/test_kept.py"
+""",
+        ),
+        ("src/kept.py", "VALUE = 1"),
+        ("src/generated.py", "VALUE = 2"),
+        ("tests/test_kept.py", "def test_kept(): pass"),
+    )
+    test_file = project / "tests/test_kept.py"
+
+    mappings = _call_source_resolver(PluginConfig(project), (test_file,))
+
+    assert mappings == {project / "src/kept.py": (test_file,)}

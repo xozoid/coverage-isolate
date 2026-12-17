@@ -161,12 +161,12 @@ def test_expand_targets_deduplicates_files_and_directories(
     ) == (test_file,)
 
 
-def test_expand_targets_omits_uncollected_file(
+def test_expand_targets_preserves_uncollected_file(
     write_test_tree: WriteTestTree[TreePaths],
 ) -> None:
     root, (target,), _ = write_test_tree("tests/test_api.py")
 
-    assert expand_test_targets([target], [], root) == ()
+    assert expand_test_targets([target], [], root) == (target,)
 
 
 def test_expand_targets_rejects_collected_file_outside_project(
