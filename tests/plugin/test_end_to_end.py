@@ -120,3 +120,29 @@ def test_kept():
     assert result.returncode == 0, result.stdout + result.stderr
     assert "src/kept.py" in result.stdout
     assert "src/generated.py" not in result.stdout
+
+
+def test_reports_every_source_without_a_test_target(
+    write_plugin_project: WriteTestTree[Path],
+) -> None:
+    project = write_plugin_project(
+        (
+            "pyproject.toml",
+            """\
+[tool.coverage.run]
+source = ["src"]
+""",
+        ),
+        ("src/first.py", "VALUE = 1"),
+        ("src/last.py", "VALUE = 2"),
+        ("tests/test_sample.py", "def test_sample(): pass"),
+    )
+
+    result = run_pytest(project, "--iso")
+
+    assert result.returncode != 0
+    assert "No test target found for source" in result.stderr
+    assert "src/first.py" in result.stderr
+    assert "src/last.py" in result.stderr
+    assert "tests/test_first.py" in result.stderr
+    assert "tests/test_last.py" in result.stderr

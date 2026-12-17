@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import functools
+import os
 from typing import TYPE_CHECKING
 
 import coverage_isolate.exceptions as exc
@@ -38,6 +39,7 @@ def map_sources_to_tests(
         MappingError: If paths are invalid or no test mapping can be found.
     """
     result: dict[Path, tuple[Path, ...]] = {}
+    missing: list[str] = []
     project_root = config.project_root
     for raw_source in sorted(set(sources)):
         path = resolve(project_root, raw_source, is_file_or_dir=True, label="source")
@@ -98,8 +100,11 @@ def map_sources_to_tests(
                 f"{candidates_text}. Configure [tool.coverage-isolate.test-paths] "
                 "or [tool.coverage-isolate.test-roots]."
             )
-            raise exc.MappingError(msg)
-        result[path] = mapped
+            missing.append(msg)
+        else:
+            result[path] = mapped
+    if missing:
+        raise exc.MappingError(os.linesep.join(missing))
     return result
 
 

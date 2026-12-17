@@ -271,3 +271,27 @@ def test_conventional_mapping_does_not_mask_unsafe_test_root(
 
     with pytest.raises(MappingError, match="outside the project root"):
         map_sources_to_tests(files, config)
+
+
+def test_reports_all_sources_without_test_targets(
+    write_test_tree: WriteTestTree[TreePaths],
+) -> None:
+    root, (first, mapped, last, target), _ = write_test_tree(
+        "src/first.py",
+        "src/mapped.py",
+        "src/last.py",
+        "tests/test_mapped.py",
+    )
+    config = _config(root, source=("src",))
+
+    with pytest.raises(MappingError) as error:
+        map_sources_to_tests((last, mapped, first), config)
+
+    message = str(error.value)
+    assert f"No test target found for source {first}" in message
+    assert f"No test target found for source {last}" in message
+    assert str(root / "tests/test_first.py") in message
+    assert str(root / "tests/test_last.py") in message
+    assert str(mapped) not in message
+    assert str(target) not in message
+    assert message.index(str(first)) < message.index(str(last))
