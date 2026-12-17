@@ -33,6 +33,7 @@ class _CovOptions(Protocol):
     """The pytest-cov option modified during early initialization."""
 
     cov_fail_under: float | None
+    cov_report: dict[str, str | None]
 
 
 def configure_early(early_config: pytest.Config, args: list[str]) -> None:
@@ -58,6 +59,7 @@ def configure_early(early_config: pytest.Config, args: list[str]) -> None:
     else:
         early_config.stash[THRESHOLD_KEY] = None
     _disable_pytest_cov_aggregate_threshold(args, cast("_CovOptions", options))
+    _disable_pytest_cov_terminal_report(args, cast("_CovOptions", options))
     selected_core = os.environ.get("COVERAGE_CORE", configured_core)
     if selected_core == "sysmon":
         msg = (
@@ -91,6 +93,41 @@ def _disable_pytest_cov_aggregate_threshold(
     filtered.extend(args[separator:])
     args[:] = filtered
     options.cov_fail_under = 0.0
+
+
+def _disable_pytest_cov_terminal_report(args: list[str], options: _CovOptions) -> None:
+    """Suppress aggregate terminal output while preserving other report types."""
+    configured_reports = cast(
+        "dict[str, str | None]",
+        getattr(options, "cov_report", {}) or {},
+    )
+    reports: dict[str, str | None] = {
+        name: value
+        for name, value in configured_reports.items()
+        if name not in {"term", "term-missing"}
+    }
+    separator = args.index("--") if "--" in args else len(args)
+    filtered: list[str] = []
+    index = 0
+    while index < separator:
+        argument = args[index]
+        if argument == "--cov-report" and index + 1 < separator:
+            if args[index + 1].split(":", 1)[0] in {"term", "term-missing"}:
+                index += 2
+                continue
+        elif argument.startswith("--cov-report="):
+            value = argument.removeprefix("--cov-report=")
+            if value.split(":", 1)[0] in {"term", "term-missing"}:
+                index += 1
+                continue
+        filtered.append(argument)
+        index += 1
+    if not reports:
+        reports = {"": None}
+        filtered.append("--cov-report=")
+    filtered.extend(args[separator:])
+    args[:] = filtered
+    options.cov_report = reports
 
 
 def _validate_early_options(config: pytest.Config) -> str | None:

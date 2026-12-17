@@ -34,7 +34,9 @@ from its mapped test files. Use `--iso-source PATH` to limit the report to a sou
 or directory; the option can be repeated. The selected paths limit the report, not the
 tests pytest runs. Each row must meet Coverage.py's `fail_under` threshold. Mapped test
 files that weren't collected or have no recorded context are reported as unavailable.
-Inspect the recorded contexts with `coverage json --show-contexts`.
+The isolated table replaces pytest-cov’s aggregate terminal report; explicitly requested
+non-terminal reports remain available. Inspect the recorded contexts with
+`coverage json --show-contexts`.
 
 Test setup, calls, and teardown use the current test file's context. A session or module
 fixture's finalizer uses the context of the test that triggers its teardown, which may

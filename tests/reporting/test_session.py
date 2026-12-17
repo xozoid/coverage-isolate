@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import sys
 from types import SimpleNamespace
 from typing import TYPE_CHECKING, NamedTuple, cast
 
@@ -134,6 +135,10 @@ def test_sessionfinish_reports_isolated_coverage(
             output.append(message)
 
         @staticmethod
+        def write_sep(separator: str, title: str) -> None:
+            output.append(f"{separator} {title}")
+
+        @staticmethod
         def write_line(message: str, *, red: bool = False) -> None:
             del red
             output.append(message)
@@ -169,10 +174,16 @@ def test_sessionfinish_reports_isolated_coverage(
 
     monkeypatch.setattr(reporting_session, "analyze_coverage", analyze)
 
-    def format_report(_report: CoverageReport) -> str:
+    def format_report(
+        _cov: CoverageType,
+        _report: CoverageReport,
+        *,
+        config_file: str | bool,
+    ) -> str:
+        del config_file
         return "table"
 
-    monkeypatch.setattr(CoverageReport, "format", format_report)
+    monkeypatch.setattr(reporting_session, "format_terminal_report", format_report)
 
     reporting_session.finish_session(session)
 
@@ -182,7 +193,13 @@ def test_sessionfinish_reports_isolated_coverage(
         else initial_status
     )
     assert session.exitstatus == expected_status
-    assert output == (["table"] if has_reporter else [])
+    version = sys.version_info
+    heading = (
+        f"_ coverage: platform {sys.platform}, python "
+        f"{version.major}.{version.minor}.{version.micro}-"
+        f"{version.releaselevel}-{version.serial}"
+    )
+    assert output == (["= tests coverage", heading, "table"] if has_reporter else [])
 
 
 @pytest.mark.parametrize(

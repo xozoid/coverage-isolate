@@ -82,7 +82,7 @@ def test_load_initial_conftests_configures_coverage_for_iso(
 
     next(hook)
 
-    assert args == [*expected_args, "--cov-fail-under=0"]
+    assert args == [*expected_args, "--cov-fail-under=0", "--cov-report="]
     assert early_config.known_args_namespace.cov_source == expected_source
 
 
@@ -155,6 +155,7 @@ def test_load_initial_conftests_inserts_coverage_before_separator() -> None:
         "--iso",
         "--cov",
         "--cov-fail-under=0",
+        "--cov-report=",
         "--",
         "test_sample.py",
     ]
@@ -220,7 +221,7 @@ def test_load_initial_conftests_selects_safe_core(
 
     assert os.environ.get("COVERAGE_CORE") == expected_environment
     assert early_config.stash[plugin_state.THRESHOLD_KEY] == 73
-    assert args == ["--cov-fail-under=0"]
+    assert args == ["--cov-fail-under=0", "--cov-report="]
     assert early_config.known_args_namespace.cov_fail_under == pytest.approx(0.0)
 
 
@@ -368,3 +369,61 @@ def test_iso_reports_invalid_project_configuration(
         match=r"Unknown \[tool\.coverage-isolate\] setting",
     ):
         pytest_configure(PluginConfig(project))
+
+
+@pytest.mark.parametrize(
+    ("reports", "arguments", "expected_reports", "expected_args"),
+    [
+        (
+            {"term": None},
+            ["--cov-report", "term"],
+            {"": None},
+            ["--cov-fail-under=0", "--cov-report="],
+        ),
+        (
+            {"term-missing": None, "xml": None},
+            ["--cov-report=term-missing", "--cov-report=xml"],
+            {"xml": None},
+            ["--cov-report=xml", "--cov-fail-under=0"],
+        ),
+        (
+            {"xml": None},
+            ["--cov-report", "xml"],
+            {"xml": None},
+            ["--cov-report", "xml", "--cov-fail-under=0"],
+        ),
+        (
+            {"": None},
+            ["--cov-report="],
+            {"": None},
+            ["--cov-report=", "--cov-fail-under=0"],
+        ),
+    ],
+)
+def test_early_options_remove_only_terminal_coverage_reports(
+    monkeypatch: pytest.MonkeyPatch,
+    reports: dict[str, str | None],
+    arguments: list[str],
+    expected_reports: dict[str, str | None],
+    expected_args: list[str],
+) -> None:
+    early_config = SimpleNamespace(
+        known_args_namespace=SimpleNamespace(
+            iso=True,
+            cov_source=["src"],
+            cov_fail_under=0.0,
+            cov_report=reports,
+        ),
+        stash=pytest.Stash(),
+    )
+
+    def validate(_config: pytest.Config) -> str:
+        return "ctrace"
+
+    monkeypatch.setattr(plugin_options, "_validate_early_options", validate)
+
+    hook = pytest_load_initial_conftests(cast("pytest.Config", early_config), arguments)
+    next(hook)
+
+    assert early_config.known_args_namespace.cov_report == expected_reports
+    assert arguments == expected_args

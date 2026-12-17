@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import sys
 from typing import TYPE_CHECKING, cast
 
 import coverage
@@ -16,6 +17,7 @@ from coverage_isolate.plugin_.state import (
     THRESHOLD_KEY,
 )
 from coverage_isolate.reporting.analysis import analyze_coverage
+from coverage_isolate.reporting.terminal import format_terminal_report
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -56,13 +58,26 @@ def _report_isolated_coverage(session: pytest.Session, cov: coverage.Coverage) -
             session.config.rootpath,
             threshold=session.config.stash.get(THRESHOLD_KEY, None),
         )
+        formatted = (
+            format_terminal_report(report_cov, report, config_file=config_file)
+            if reporter is not None
+            else None
+        )
     except (exc.CoverageReportError, coverage.CoverageException, OSError) as error:
         if reporter is not None:
             reporter.write_line(f"ERROR: {error}", red=True)
         if session.exitstatus == pytest.ExitCode.OK:
             session.exitstatus = pytest.ExitCode.TESTS_FAILED
         return
-    if reporter is not None:
-        reporter.write(report.format())
+    if reporter is not None and formatted is not None:
+        version = sys.version_info
+        reporter.write_sep("=", "tests coverage")
+        reporter.write_sep(
+            "_",
+            f"coverage: platform {sys.platform}, python "
+            f"{version.major}.{version.minor}.{version.micro}-"
+            f"{version.releaselevel}-{version.serial}",
+        )
+        reporter.write(formatted)
     if not report.passed and session.exitstatus == pytest.ExitCode.OK:
         session.exitstatus = pytest.ExitCode.TESTS_FAILED

@@ -377,3 +377,89 @@ def test_iso_rejects_append_without_changing_existing_data(
     assert result.returncode != 0
     assert "cannot be combined with --cov-append" in result.stderr
     assert (tmp_path / ".coverage").read_bytes() == previous_data
+
+
+@pytest.mark.parametrize(
+    "flags",
+    [(), ("--cov-report=term-missing",), ("--cov-report", "term")],
+)
+def test_iso_displays_only_isolated_terminal_report(
+    sample_plugin_project: Path,
+    flags: tuple[str, ...],
+) -> None:
+    result = run_pytest(sample_plugin_project, "--iso", *flags)
+
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "measured.py" in result.stdout
+    assert "Per-file threshold" in result.stdout
+    assert result.stdout.count("tests coverage") == 1
+    assert result.stdout.count("TOTAL") == 1
+
+
+def test_iso_preserves_explicit_nonterminal_coverage_reports(
+    sample_plugin_project: Path,
+) -> None:
+    result = run_pytest(sample_plugin_project, "--iso", "--cov-report=xml")
+
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert (sample_plugin_project / "coverage.xml").is_file()
+    assert "measured.py" in result.stdout
+    assert result.stdout.count("TOTAL") == 1
+
+
+def test_iso_and_cov_use_the_same_terminal_table_format(
+    sample_plugin_project: Path,
+) -> None:
+    standard = run_pytest(sample_plugin_project, "--cov=measured")
+    isolated = run_pytest(sample_plugin_project, "--iso")
+
+    assert standard.returncode == 0, standard.stdout + standard.stderr
+    assert isolated.returncode == 0, isolated.stdout + isolated.stderr
+    standard_lines = standard.stdout.splitlines()
+    isolated_lines = isolated.stdout.splitlines()
+    standard_header = next(line for line in standard_lines if line.startswith("Name "))
+    isolated_header = next(line for line in isolated_lines if line.startswith("Name "))
+    standard_heading = next(
+        line for line in standard_lines if "coverage: platform " in line
+    )
+    isolated_heading = next(
+        line for line in isolated_lines if "coverage: platform " in line
+    )
+    assert isolated_heading == standard_heading
+    assert isolated_header == standard_header
+    assert any(line.startswith("measured.py ") for line in isolated_lines)
+    assert sum(line.startswith("TOTAL ") for line in isolated_lines) == 1
+
+
+def test_iso_report_uses_relative_coverage_data(
+    write_plugin_project: WriteTestTree[Path],
+) -> None:
+    project = write_plugin_project(
+        (
+            "pyproject.toml",
+            """\
+[tool.coverage.run]
+source = ["measured"]
+relative_files = true
+[tool.coverage-isolate.test-paths]
+"measured.py" = "test_sample.py"
+""",
+        ),
+        ("measured.py", "value = 1"),
+        (
+            "test_sample.py",
+            """\
+def test_sample():
+    import measured
+    assert measured.value == 1
+""",
+        ),
+    )
+
+    result = run_pytest(project, "--iso")
+
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert any(
+        line.startswith("measured.py ") and line.rstrip().endswith("100%")
+        for line in result.stdout.splitlines()
+    )
