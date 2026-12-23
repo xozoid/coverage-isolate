@@ -61,4 +61,12 @@ def format_terminal_report(
             f"Per-file threshold: {report.threshold:.{report.precision}f}%",
             file=output,
         )
+        for row in report.rows:
+            if not row.passed and not row.unavailable_contexts:
+                print(
+                    f"FAIL: {row.source}: coverage "
+                    f"{row.percent:.{report.precision}f}% is below the "
+                    f"{report.threshold:.{report.precision}f}% threshold",
+                    file=output,
+                )
     return output.getvalue()

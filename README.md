@@ -30,13 +30,26 @@ unset.
 ## Test-file contexts
 
 `pytest --iso` starts pytest-cov and reports each configured source file using coverage
-from its mapped test files. Use `--iso-source PATH` to limit the report to a source file
-or directory; the option can be repeated. The selected paths limit the report, not the
-tests pytest runs. Each row must meet Coverage.py's `fail_under` threshold. Mapped test
-files that weren't collected or didn't run a test are reported as unavailable. The
-isolated table replaces pytest-cov’s aggregate terminal report; explicitly requested
-non-terminal reports remain available. Inspect the recorded contexts with
-`coverage json --show-contexts`.
+from its mapped test files. Pass source files or directories as positional arguments,
+such as `pytest --iso coverage_isolate/config/`, to run their mapped tests and report
+their coverage. Repeated source paths and shared test targets are deduplicated. Pass a
+test path to run that selection and report its mapped sources. Use `--iso-source PATH`
+to limit the report without changing which tests pytest runs; repeat it to select
+multiple paths. Each row must meet Coverage.py's `fail_under` threshold. Mapped test
+files that are included in the report but didn't run a test are reported as unavailable.
+The isolated table replaces pytest-cov’s aggregate terminal report; explicitly requested
+non-terminal reports remain available. By default, isolated runs replace the separate
+`.coverage-isolate` dataset and leave `.coverage` untouched. Explicit `COVERAGE_FILE` or
+a non-default Coverage.py `run.data_file` setting selects the dataset instead;
+pytest-cov replaces that data on each run. Inspect the default dataset with
+`COVERAGE_FILE=.coverage-isolate coverage json --show-contexts`.
+
+Explicit test-file selections report coverage from the selected mapped files. A split
+test file can therefore produce partial coverage and fail the configured per-file
+threshold even when its tests pass. Use
+`pytest --iso tests/test_part.py --cov-fail-under=0` to inspect that coverage without
+enforcing the threshold; missing test contexts still cause a failure. Full-suite and
+source-path selections retain the configured threshold unless explicitly overridden.
 
 Test setup, calls, and teardown use the current test file's context. A session or module
 fixture's finalizer uses the context of the test that triggers its teardown, which may

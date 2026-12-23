@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
 from types import SimpleNamespace
 from typing import TYPE_CHECKING, cast
 
 import pytest
 
 from coverage_isolate import exceptions as plugin_exceptions
+from coverage_isolate.config import load_config
 from coverage_isolate.plugin import (
     pytest_collection_finish,
 )
@@ -21,7 +23,345 @@ if TYPE_CHECKING:
     from collections.abc import Callable
     from pathlib import Path
 
+    from coverage_isolate.config.types import CoverageIsolateConfig
     from tests.helpers import WriteTestTree
+
+    type MapSelectedSources = Callable[
+        [tuple[Path, ...], CoverageIsolateConfig, pytest.Config],
+        dict[Path, tuple[Path, ...]],
+    ]
+
+
+_report_selections = cast(
+    "Callable[[pytest.Config], list[str]]",
+    vars(plugin_selection)["_report_selections"],
+)
+_normalize_module_sources = cast(
+    "Callable[[CoverageIsolateConfig], CoverageIsolateConfig]",
+    vars(plugin_selection)["_normalize_module_sources"],
+)
+_map_selected_sources = cast(
+    "MapSelectedSources",
+    vars(plugin_selection)["_map_selected_sources"],
+)
+
+
+@pytest.fixture
+def source_argument_project(write_plugin_project: WriteTestTree[Path]) -> Path:
+    """Create a project with a conventional source-to-test mapping.
+
+    Returns:
+        The project root.
+    """
+    return write_plugin_project(
+        ("pyproject.toml", "[tool.coverage.run]\nsource = ['src']\n"),
+        ("src/example.py", "VALUE = 1\n"),
+        ("src/test_example.py", ""),
+        ("src/example_test.py", ""),
+        ("tests/test_example.py", "def test_example(): pass\n"),
+    )
+
+
+def _early_config(root: Path, arguments: list[str]) -> pytest.Config:
+    return cast(
+        "pytest.Config",
+        SimpleNamespace(
+            rootpath=root,
+            invocation_params=SimpleNamespace(dir=root),
+            known_args_namespace=SimpleNamespace(file_or_dir=arguments),
+            stash=pytest.Stash(),
+        ),
+    )
+
+
+def test_source_argument_is_translated(source_argument_project: Path) -> None:
+    project = source_argument_project
+    config = _early_config(project, ["src/example.py"])
+    args = ["--iso", "src/example.py"]
+
+    plugin_selection.select_source_arguments(config, args)
+
+    assert args == [
+        f"--iso-source={project / 'src/example.py'}",
+        "--iso",
+        str(project / "tests/test_example.py"),
+    ]
+
+
+def test_mixed_arguments_record_both_selection_types(
+    source_argument_project: Path,
+) -> None:
+    project = source_argument_project
+    config = _early_config(project, ["src/example.py", "tests/test_example.py"])
+    args = ["src/example.py", "tests/test_example.py"]
+
+    plugin_selection.select_source_arguments(config, args)
+
+    assert config.stash[plugin_state.TEST_SELECTION_KEY]
+    assert config.stash[plugin_state.POSITIONAL_SOURCES_KEY] == {
+        project / "src/example.py",
+    }
+    assert _report_selections(config) == []
+
+
+def test_module_source_argument_maps_to_tests(
+    write_plugin_project: WriteTestTree[Path],
+) -> None:
+    root = write_plugin_project(
+        ("pyproject.toml", "[tool.coverage.run]\nsource = ['pkg.module']\n"),
+        ("pkg/module.py", "VALUE = 1\n"),
+        ("tests/test_module.py", "def test_module(): pass\n"),
+    )
+    config = _early_config(root, ["pkg/module.py"])
+    args = ["pkg/module.py"]
+
+    plugin_selection.select_source_arguments(config, args)
+
+    assert args == [
+        f"--iso-source={root / 'pkg/module.py'}",
+        str(root / "tests/test_module.py"),
+    ]
+
+
+def test_unresolvable_module_source_keeps_original_path(
+    write_plugin_project: WriteTestTree[Path],
+) -> None:
+    root = write_plugin_project(
+        ("pyproject.toml", "[tool.coverage.run]\nsource = ['pkg.missing']\n"),
+    )
+    project = load_config(root)
+
+    result = _normalize_module_sources(project)
+
+    assert result.source == ("pkg.missing",)
+
+
+def test_project_without_sources_keeps_configuration(
+    plugin_config: PluginConfig,
+) -> None:
+    project = load_config(plugin_config.rootpath)
+
+    result = _normalize_module_sources(project)
+
+    assert result == project
+
+
+@pytest.mark.parametrize("explicit", [False, True])
+def test_selected_mapping_error_is_not_suppressed(
+    source_argument_project: Path,
+    explicit: bool,
+) -> None:
+    root = source_argument_project
+    source = root / "src/example.py"
+    project = load_config(root)
+    if explicit:
+        project = replace(project, test_paths={source: (root / "missing.py",)})
+    else:
+        (root / "tests/test_example.py").unlink()
+    config = _early_config(root, [])
+    config.stash[plugin_state.TEST_SELECTION_KEY] = True
+    config.stash[plugin_state.POSITIONAL_SOURCES_KEY] = frozenset({source})
+
+    with pytest.raises(plugin_exceptions.MappingError):
+        _map_selected_sources((source,), project, config)
+
+
+def test_unrelated_conventional_mapping_error_is_ignored(
+    source_argument_project: Path,
+) -> None:
+    root = source_argument_project
+    source = root / "src/unmapped.py"
+    source.write_text("", encoding="utf-8")
+    config = _early_config(root, [])
+    config.stash[plugin_state.TEST_SELECTION_KEY] = True
+
+    result = _map_selected_sources(
+        (source,),
+        load_config(root),
+        config,
+    )
+
+    assert result == {}
+
+
+def test_overlapping_test_targets_are_deduplicated(
+    write_plugin_project: WriteTestTree[Path],
+) -> None:
+    project = write_plugin_project(
+        (
+            "pyproject.toml",
+            """\
+[tool.coverage.run]
+source = ["src"]
+[tool.coverage-isolate.test-paths]
+"src/a.py" = "tests"
+"src/b.py" = "tests/test_b.py"
+""",
+        ),
+        ("src/a.py", ""),
+        ("src/b.py", ""),
+        ("tests/test_b.py", "def test_b(): pass\n"),
+    )
+    config = _early_config(project, ["src/a.py", "src/b.py"])
+    args = ["src/a.py", "src/b.py"]
+
+    plugin_selection.select_source_arguments(config, args)
+
+    assert args == [
+        f"--iso-source={project / 'src/a.py'}",
+        f"--iso-source={project / 'src/b.py'}",
+        str(project / "tests"),
+    ]
+
+
+@pytest.mark.parametrize(
+    "argument",
+    [
+        "tests/test_example.py",
+        "src/test_example.py",
+        "src/example_test.py",
+        "missing",
+        "src/example.py::test_x",
+    ],
+)
+def test_non_source_argument_remains_unchanged(
+    source_argument_project: Path,
+    argument: str,
+) -> None:
+    config = _early_config(source_argument_project, [argument])
+    args = [argument]
+
+    plugin_selection.select_source_arguments(config, args)
+
+    assert args == [argument]
+    assert config.stash[plugin_state.TEST_SELECTION_KEY]
+
+
+def test_source_argument_missing_mapping_raises(
+    source_argument_project: Path,
+) -> None:
+    source = source_argument_project / "src/unmapped.py"
+    source.write_text("VALUE = 1\n", encoding="utf-8")
+    config = _early_config(source_argument_project, ["src/unmapped.py"])
+
+    with pytest.raises(pytest.UsageError, match="No test target found"):
+        plugin_selection.select_source_arguments(config, ["src/unmapped.py"])
+
+
+def test_empty_source_directory_raises(source_argument_project: Path) -> None:
+    directory = source_argument_project / "src/empty"
+    directory.mkdir()
+    config = _early_config(source_argument_project, ["src/empty"])
+
+    with pytest.raises(pytest.UsageError, match="No source files found"):
+        plugin_selection.select_source_arguments(config, ["src/empty"])
+
+
+def test_test_directory_inside_source_root_is_not_translated(
+    write_plugin_project: WriteTestTree[Path],
+) -> None:
+    project = write_plugin_project(
+        (
+            "pyproject.toml",
+            (
+                "[tool.coverage.run]\nsource = ['src']\n"
+                "[tool.coverage-isolate.test-roots]\n'src' = 'src/tests'\n"
+            ),
+        ),
+        ("src/tests/test_example.py", "def test_example(): pass\n"),
+    )
+    config = _early_config(project, ["src/tests"])
+    args = ["src/tests"]
+
+    plugin_selection.select_source_arguments(config, args)
+
+    assert args == ["src/tests"]
+    assert config.stash[plugin_state.TEST_SELECTION_KEY]
+
+
+def test_test_selection_filters_unrelated_source_mappings(
+    plugin_config: PluginConfig,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    root = plugin_config.rootpath
+    selected = root / "tests/test_selected.py"
+    other = root / "tests/test_other.py"
+    mappings = {
+        root / "selected.py": (selected, other),
+        root / "other.py": (other,),
+    }
+
+    def resolve(
+        config: pytest.Config,
+        collected: tuple[Path, ...],
+    ) -> dict[Path, tuple[Path, ...]]:
+        return mappings
+
+    monkeypatch.setattr(plugin_selection, "_resolve_source_tests", resolve)
+    plugin_config.stash[plugin_state.TEST_SELECTION_KEY] = True
+    session = cast(
+        "pytest.Session",
+        SimpleNamespace(config=plugin_config, items=[SimpleNamespace(path=selected)]),
+    )
+
+    plugin_selection.finish_collection(session)
+
+    assert plugin_config.stash[plugin_state.SOURCE_TESTS_KEY] == {
+        root / "selected.py": (selected,),
+    }
+
+
+def test_test_selection_without_source_mapping_fails(
+    plugin_config: PluginConfig,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    selected = plugin_config.rootpath / "tests/test_selected.py"
+
+    def resolve(
+        config: pytest.Config,
+        collected: tuple[Path, ...],
+    ) -> dict[Path, tuple[Path, ...]]:
+        return {}
+
+    monkeypatch.setattr(plugin_selection, "_resolve_source_tests", resolve)
+    plugin_config.stash[plugin_state.TEST_SELECTION_KEY] = True
+    session = cast(
+        "pytest.Session",
+        SimpleNamespace(config=plugin_config, items=[SimpleNamespace(path=selected)]),
+    )
+
+    with pytest.raises(pytest.UsageError, match="no source mappings"):
+        plugin_selection.finish_collection(session)
+
+
+def test_mixed_selection_preserves_all_mapped_tests_for_source(
+    plugin_config: PluginConfig,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    root = plugin_config.rootpath
+    selected = root / "tests/test_selected.py"
+    other = root / "tests/test_other.py"
+    source = root / "source.py"
+
+    def resolve(
+        config: pytest.Config,
+        collected: tuple[Path, ...],
+    ) -> dict[Path, tuple[Path, ...]]:
+        return {source: (selected, other)}
+
+    monkeypatch.setattr(plugin_selection, "_resolve_source_tests", resolve)
+    plugin_config.stash[plugin_state.TEST_SELECTION_KEY] = True
+    plugin_config.stash[plugin_state.POSITIONAL_SOURCES_KEY] = frozenset({source})
+    session = cast(
+        "pytest.Session",
+        SimpleNamespace(config=plugin_config, items=[SimpleNamespace(path=selected)]),
+    )
+
+    plugin_selection.finish_collection(session)
+
+    assert plugin_config.stash[plugin_state.SOURCE_TESTS_KEY] == {
+        source: (selected, other),
+    }
 
 
 def _call_source_resolver(

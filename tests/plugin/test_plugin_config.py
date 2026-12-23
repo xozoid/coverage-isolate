@@ -35,6 +35,43 @@ unknown = true
 """
 
 
+def test_default_coverage_file_environment_is_restored(
+    sample_plugin_project: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.delenv("COVERAGE_FILE", raising=False)
+    config = SimpleNamespace(
+        rootpath=sample_plugin_project,
+        known_args_namespace=SimpleNamespace(
+            iso=True,
+            cov_source=None,
+            cov_fail_under=None,
+            cov_config=str(sample_plugin_project / "pyproject.toml"),
+        ),
+        stash=pytest.Stash(),
+    )
+    hook = pytest_load_initial_conftests(cast("pytest.Config", config), [])
+    next(hook)
+    assert os.environ["COVERAGE_FILE"] == str(
+        sample_plugin_project / ".coverage-isolate",
+    )
+
+    plugin.pytest_unconfigure(cast("pytest.Config", config))
+
+    assert "COVERAGE_FILE" not in os.environ
+
+
+def test_unconfigure_preserves_explicit_coverage_file(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("COVERAGE_FILE", "custom")
+    config = cast("pytest.Config", SimpleNamespace(stash=pytest.Stash()))
+
+    plugin.pytest_unconfigure(config)
+
+    assert os.environ["COVERAGE_FILE"] == "custom"
+
+
 def _run_early_hook(config: pytest.Config) -> None:
     """Run pytest's early configuration hook once."""
     hook = pytest_load_initial_conftests(config, [])
