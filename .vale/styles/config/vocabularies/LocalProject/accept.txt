@@ -4,3 +4,4 @@ argcomplete
 coverage-isolate
 pytest
 uv
+xdist

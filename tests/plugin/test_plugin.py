@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from types import SimpleNamespace
 from typing import TYPE_CHECKING, cast
 
 import pytest
@@ -55,7 +56,10 @@ def test_pytest_parser_accepts_isolation_options() -> None:
 
 
 def test_sessionfinish_delegates_to_reporting(monkeypatch: pytest.MonkeyPatch) -> None:
-    session = cast("pytest.Session", object())
+    session = cast(
+        "pytest.Session",
+        SimpleNamespace(config=SimpleNamespace(getoption=bool)),
+    )
     received: list[pytest.Session] = []
     monkeypatch.setattr(plugin, "finish_session", received.append)
 
