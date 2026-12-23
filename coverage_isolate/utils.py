@@ -32,7 +32,7 @@ def resolve_path[T: type[Exception]](
 ) -> Path: ...
 
 
-def resolve_path[T: type[Exception]](  # ruff: ignore[too-many-arguments]
+def resolve_path[T: type[Exception]](  # ruff: ignore[too-many-parameters]
     root: Path,
     path: Path | str,
     *,
@@ -58,7 +58,7 @@ def resolve_path[T: type[Exception]](  # ruff: ignore[too-many-arguments]
 
     Raises:
         Exception: The specified exception type if path validation fails.
-    """  # ruff: ignore[docstring-extraneous-exception]
+    """  # ruff: ignore[extraneous-docstring-exception]
     candidate = Path(path)
     if not candidate.is_absolute():
         candidate = root / candidate
