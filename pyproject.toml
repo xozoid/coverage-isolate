@@ -22,12 +22,6 @@ name = "coverage-isolate"
 readme = "README.md"
 requires-python = ">=3.12"
 
-[project.optional-dependencies]
-completion = ["argcomplete>=3"]
-
-[project.scripts]
-coverage-isolate = "coverage_isolate.cli:main"
-
 [project.entry-points.pytest11]
 coverage-isolate = "coverage_isolate.plugin"
 

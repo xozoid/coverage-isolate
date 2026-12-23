@@ -25,7 +25,7 @@ source = ["coverage_isolate"]
 Source selection and file omissions use Coverage.py's settings, including `run.omit` and
 `report.omit`. Explicit test paths may be a single path or an array of paths. Test
 mapping will use pytest's `testpaths` by default, falling back to `tests` when it's
-unset. The CLI coverage workflows are still in progress.
+unset.
 
 ## Test-file contexts
 
@@ -55,16 +55,6 @@ The `sysmon` core is rejected because it can omit contexts for shared lines; use
 pytest root use their resolved absolute paths as contexts. Validation warns when a
 mapped test file has neither a recorded context nor usable collection coverage. Test
 files outside the source mappings don't trigger that warning.
-
-For shell completion, install the optional extra with
-`pip install 'coverage-isolate[completion]'`. In Bash, enable completion with:
-
-```sh
-eval "$(register-python-argcomplete coverage-isolate)"
-```
-
-See the [argcomplete documentation](https://kislyuk.github.io/argcomplete/) for other
-shells and persistent setup.
 
 ## Development setup
 
