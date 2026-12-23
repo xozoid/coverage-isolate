@@ -2,11 +2,15 @@
 
 from __future__ import annotations
 
+import sys
+from pathlib import Path
 from types import SimpleNamespace
 from typing import TYPE_CHECKING, cast
 
 import pytest
+from pluggy import Result
 
+from coverage_isolate import plugin
 from coverage_isolate.plugin import (
     pytest_runtest_protocol,
     pytest_sessionstart,
@@ -15,6 +19,8 @@ from coverage_isolate.plugin_ import contexts as coverage_contexts
 from coverage_isolate.plugin_ import state as plugin_state
 
 if TYPE_CHECKING:
+    import coverage
+
     from tests.plugin.conftest import PluginConfig
 
 pytestmark = pytest.mark.usefixtures("ctrace_core")
@@ -161,3 +167,106 @@ def test_runtest_protocol_resets_context_when_test_raises(
     with pytest.raises(RuntimeError, match="test failure"):
         hook.throw(RuntimeError("test failure"))
     assert contexts == ["tests/test_sample.py", ""]
+
+
+@pytest.mark.parametrize("coverage_active", [False, True])
+def test_start_collection_selects_collection_context(
+    monkeypatch: pytest.MonkeyPatch,
+    coverage_active: bool,
+) -> None:
+    recorded: list[str] = []
+
+    class Coverage:
+        switch_context = recorded.append
+
+    monkeypatch.setattr(
+        coverage_contexts.coverage.Coverage,
+        "current",
+        lambda: Coverage() if coverage_active else None,
+    )
+
+    coverage_contexts.start_collection()
+
+    assert recorded == ([plugin_state.COLLECTION_CONTEXT] if coverage_active else [])
+
+
+def test_finish_collection_records_imported_modules(
+    plugin_config: PluginConfig,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    recorded: list[str] = []
+
+    class Coverage:
+        switch_context = recorded.append
+
+    monkeypatch.setitem(sys.modules, "missing_module_for_test", None)
+    plugin_config.stash[plugin_state.COVERAGE_KEY] = cast(
+        "coverage.Coverage",
+        Coverage(),
+    )
+    session = cast("pytest.Session", SimpleNamespace(config=plugin_config))
+
+    coverage_contexts.finish_collection(session)
+
+    assert recorded == [""]
+    assert (
+        Path(__file__).resolve()
+        in plugin_config.stash[plugin_state.COLLECTION_SOURCES_KEY]
+    )
+
+
+@pytest.mark.parametrize(
+    ("when", "outcome", "recorded"),
+    [
+        ("call", "passed", True),
+        ("call", "failed", True),
+        ("call", "skipped", False),
+        ("setup", "passed", False),
+    ],
+)
+def test_record_test_call_tracks_only_executed_calls(
+    item: pytest.Item,
+    plugin_config: PluginConfig,
+    when: str,
+    outcome: str,
+    recorded: bool,
+) -> None:
+    plugin_config.stash[plugin_state.EXECUTED_CONTEXTS_KEY] = set()
+    report = cast(
+        "pytest.TestReport",
+        SimpleNamespace(when=when, skipped=outcome == "skipped"),
+    )
+
+    coverage_contexts.record_test_call(item, report)
+
+    assert plugin_config.stash[plugin_state.EXECUTED_CONTEXTS_KEY] == (
+        {"tests/test_sample.py"} if recorded else set()
+    )
+
+
+def test_pytest_report_hook_records_executed_test_call(
+    item: pytest.Item,
+    plugin_config: PluginConfig,
+) -> None:
+    plugin_config.stash[plugin_state.EXECUTED_CONTEXTS_KEY] = set()
+    test_report = cast("pytest.TestReport", SimpleNamespace(when="call", skipped=False))
+    hook = plugin.pytest_runtest_makereport(
+        item,
+        cast("pytest.CallInfo[None]", object()),
+    )
+    next(hook)
+
+    with pytest.raises(StopIteration):
+        hook.send(Result(test_report, None))
+
+    assert plugin_config.stash[plugin_state.EXECUTED_CONTEXTS_KEY] == {
+        "tests/test_sample.py",
+    }
+
+
+def test_record_test_call_does_nothing_without_isolation(item: pytest.Item) -> None:
+    report = cast("pytest.TestReport", SimpleNamespace(when="call", skipped=False))
+
+    coverage_contexts.record_test_call(item, report)
+
+    assert plugin_state.EXECUTED_CONTEXTS_KEY not in item.config.stash

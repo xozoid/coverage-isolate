@@ -14,7 +14,12 @@ import coverage
 from coverage.results import should_fail_under
 
 import coverage_isolate.exceptions as exc
-from coverage_isolate.reporting.models import CoverageReport, CoverageRow
+from coverage_isolate.reporting.collection import copy_source_data, selected_coverage
+from coverage_isolate.reporting.models import (
+    CollectionInfo,
+    CoverageReport,
+    CoverageRow,
+)
 
 if TYPE_CHECKING:
     from collections.abc import Iterable, Mapping, Sequence
@@ -30,6 +35,8 @@ class _AnalysisOptions:
     static_context: str | None
     threshold: float | None
     precision: int
+    collection_sources: frozenset[Path]
+    executed_contexts: frozenset[str]
 
 
 def analyze_coverage(
@@ -38,6 +45,7 @@ def analyze_coverage(
     project_root: Path,
     *,
     threshold: float | None = None,
+    collection: CollectionInfo | None = None,
 ) -> CoverageReport:
     """Analyze source files using only their mapped test-file contexts.
 
@@ -46,6 +54,7 @@ def analyze_coverage(
         source_tests: Source paths mapped to one or more test files.
         project_root: Root used to name test-file contexts.
         threshold: Optional minimum percentage required for every source row.
+        collection: Successfully imported sources and executed test files.
 
     Returns:
         Per-source line and branch statistics and the aggregate threshold result.
@@ -71,6 +80,10 @@ def analyze_coverage(
             configured_context if isinstance(configured_context, str) else None
         ),
         threshold=cast("float | None", effective_threshold),
+        collection_sources=collection.sources if collection else frozenset[Path](),
+        executed_contexts=collection.executed_contexts
+        if collection
+        else frozenset[str](),
         precision=(
             configured_precision if isinstance(configured_precision, int) else 0
         ),
@@ -90,6 +103,7 @@ def analyze_coverage(
         all(row.passed for row in rows),
         options.threshold,
         options.precision,
+        options.collection_sources,
     )
 
 
@@ -111,7 +125,13 @@ def _analyze_source(
         for context in contexts
     )
     unavailable = tuple(
-        context for context in full_contexts if context not in options.measured
+        full
+        for context, full in zip(contexts, full_contexts, strict=True)
+        if full not in options.measured
+        and not (
+            source in options.collection_sources
+            and context in options.executed_contexts
+        )
     )
     if not full_contexts:
         unavailable = ("<no mapped test files>",)
@@ -122,7 +142,12 @@ def _analyze_source(
         missing = ""
     else:
         context_patterns = [f"^{re.escape(context)}$" for context in full_contexts]
-        files = _source_reports(options.cov, source, context_patterns)
+        files = _source_reports(
+            options.cov,
+            source,
+            context_patterns,
+            include_collection=source in options.collection_sources,
+        )
         file_report = _source_report(files, source)
         summary = cast("dict[str, object]", file_report["summary"])
         lines_covered = cast("int", summary["covered_lines"])
@@ -186,6 +211,8 @@ def _source_reports(
     cov: coverage.Coverage,
     source: Path,
     contexts: Sequence[str],
+    *,
+    include_collection: bool = False,
 ) -> dict[str, object]:
     """Generate JSON coverage data for one source and its selected contexts.
 
@@ -194,12 +221,30 @@ def _source_reports(
     """
     with tempfile.TemporaryDirectory() as temporary_directory:
         output_path = Path(temporary_directory) / "coverage.json"
-        cov.json_report(
-            morfs=[str(source.resolve())],
-            outfile=str(output_path),
-            contexts=list(contexts),
-            pretty_print=False,
-        )
+        if include_collection:
+            with selected_coverage(
+                cov,
+                Path(temporary_directory) / ".coverage",
+            ) as selected:
+                copy_source_data(
+                    cov,
+                    selected,
+                    source,
+                    contexts,
+                    include_collection=True,
+                )
+                selected.json_report(
+                    morfs=[str(source.resolve())],
+                    outfile=str(output_path),
+                    pretty_print=False,
+                )
+        else:
+            cov.json_report(
+                morfs=[str(source.resolve())],
+                outfile=str(output_path),
+                contexts=list(contexts),
+                pretty_print=False,
+            )
         with output_path.open(encoding="utf-8") as rendered:
             result = json.load(rendered)
     return cast("dict[str, object]", result["files"])

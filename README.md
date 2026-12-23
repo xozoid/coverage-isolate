@@ -33,16 +33,19 @@ unset. The CLI coverage workflows are still in progress.
 from its mapped test files. Use `--iso-source PATH` to limit the report to a source file
 or directory; the option can be repeated. The selected paths limit the report, not the
 tests pytest runs. Each row must meet Coverage.py's `fail_under` threshold. Mapped test
-files that weren't collected or have no recorded context are reported as unavailable.
-The isolated table replaces pytest-cov’s aggregate terminal report; explicitly requested
+files that weren't collected or didn't run a test are reported as unavailable. The
+isolated table replaces pytest-cov’s aggregate terminal report; explicitly requested
 non-terminal reports remain available. Inspect the recorded contexts with
 `coverage json --show-contexts`.
 
 Test setup, calls, and teardown use the current test file's context. A session or module
 fixture's finalizer uses the context of the test that triggers its teardown, which may
-be a different file from the one that created it. Collection-time execution has no
-test-file context and doesn't contribute to isolated rows. Tests share normal pytest
-process and fixture state.
+be a different file from the one that created it. Executed module-scope lines in
+successfully imported source files count during collection for every mapped test file.
+Function and class bodies executed during collection don't count; neither do
+collection-time branch outcomes. When a function body shares a line with its definition,
+that line can't be separated and is excluded from collection credit. Tests share normal
+pytest process and fixture state.
 
 Isolation can't be combined with `--cov-context`, `--cov-append`, or Coverage.py's
 `dynamic_context`. Appended data could make an old context appear to belong to the

@@ -28,6 +28,14 @@ class CoverageRow:
 
 
 @dataclass(frozen=True)
+class CollectionInfo:
+    """Successfully imported sources and test files with executed calls."""
+
+    sources: frozenset[Path]
+    executed_contexts: frozenset[str]
+
+
+@dataclass(frozen=True)
 class CoverageReport:
     """Rows and overall threshold result for isolated coverage."""
 
@@ -35,6 +43,7 @@ class CoverageReport:
     passed: bool
     threshold: float | None
     precision: int
+    collection_sources: frozenset[Path] = frozenset()
 
     def format(self) -> str:
         """Format isolated coverage rows as a deterministic table.

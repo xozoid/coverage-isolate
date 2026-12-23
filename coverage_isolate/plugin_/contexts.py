@@ -2,15 +2,45 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+import sys
+from pathlib import Path
+from types import ModuleType
+from typing import TYPE_CHECKING, cast
 
 import coverage
 import pytest
 
-from coverage_isolate.plugin_.state import CONTEXTS_KEY, COVERAGE_KEY
+from coverage_isolate.plugin_.state import (
+    COLLECTION_CONTEXT,
+    COLLECTION_SOURCES_KEY,
+    CONTEXTS_KEY,
+    COVERAGE_KEY,
+    EXECUTED_CONTEXTS_KEY,
+)
 
 if TYPE_CHECKING:
     from collections.abc import Generator
+
+
+def start_collection() -> None:
+    """Attribute imports before and during collection to a distinct context."""
+    cov = coverage.Coverage.current()
+    if cov is not None:
+        cov.switch_context(COLLECTION_CONTEXT)
+
+
+def finish_collection(session: pytest.Session) -> None:
+    """Record successfully imported modules and end the collection context."""
+    cov = session.config.stash.get(COVERAGE_KEY, None)
+    if cov is None:
+        return
+    cov.switch_context("")
+    session.config.stash[COLLECTION_SOURCES_KEY] = frozenset(
+        Path(filename).resolve()
+        for module in cast("tuple[object, ...]", tuple(sys.modules.values()))
+        if isinstance(module, ModuleType)
+        if isinstance(filename := vars(module).get("__file__"), str)
+    )
 
 
 def start_session(session: pytest.Session) -> None:
@@ -33,6 +63,7 @@ def start_session(session: pytest.Session) -> None:
         raise pytest.UsageError(msg)
     session.config.stash[COVERAGE_KEY] = cov
     session.config.stash[CONTEXTS_KEY] = set()
+    session.config.stash[EXECUTED_CONTEXTS_KEY] = set()
 
 
 def warn_missing_contexts(
@@ -71,6 +102,27 @@ def warn_missing_contexts(
             )
 
 
+def record_test_call(item: pytest.Item, report: pytest.TestReport) -> None:
+    """Record test files that actually ran a test call."""
+    if report.when != "call" or report.skipped:
+        return
+    if EXECUTED_CONTEXTS_KEY in item.config.stash:
+        item.config.stash[EXECUTED_CONTEXTS_KEY].add(_item_context(item))
+
+
+def _item_context(item: pytest.Item) -> str:
+    """Return the coverage context name for an item.
+
+    Returns:
+        A project-relative or absolute test-file path.
+    """
+    resolved_path = item.path.resolve()
+    try:
+        return resolved_path.relative_to(item.config.rootpath.resolve()).as_posix()
+    except ValueError:
+        return resolved_path.as_posix()
+
+
 def run_test_in_context(item: pytest.Item) -> Generator[None, None, None]:
     """Run one test item's protocol under its test-file coverage context.
 
@@ -86,11 +138,7 @@ def run_test_in_context(item: pytest.Item) -> Generator[None, None, None]:
         msg = "--iso requires active coverage; use pytest-cov's --cov option"
         raise pytest.UsageError(msg)
 
-    resolved_path = item.path.resolve()
-    try:
-        context = resolved_path.relative_to(item.config.rootpath.resolve()).as_posix()
-    except ValueError:
-        context = resolved_path.as_posix()
+    context = _item_context(item)
     if CONTEXTS_KEY in item.config.stash:
         item.config.stash[CONTEXTS_KEY].add(context)
     try:

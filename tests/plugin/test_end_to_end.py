@@ -19,7 +19,7 @@ if TYPE_CHECKING:
     [
         ("passes", [], True),
         ("passes", ["--cov"], True),
-        ("passes", ["--cov", "--iso"], False),
+        ("passes", ["--cov", "--iso"], True),
         ("passes", ["--cov", "--iso", "--cov-fail-under=0"], True),
         ("fails-iso", [], True),
         ("fails-iso", ["--cov"], True),

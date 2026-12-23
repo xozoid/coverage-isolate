@@ -10,6 +10,8 @@ from typing import TYPE_CHECKING
 
 import coverage
 
+from coverage_isolate.reporting.collection import copy_source_data
+
 if TYPE_CHECKING:
     from coverage_isolate.reporting.models import CoverageReport
 
@@ -25,8 +27,6 @@ def format_terminal_report(
     Returns:
         Coverage.py's table followed by isolated coverage diagnostics.
     """
-    data = cov.get_data()
-    measured_names = {Path(name).resolve(): name for name in data.measured_files()}
     static_context = cov.get_option("run:context")
     output = io.StringIO()
     with tempfile.TemporaryDirectory() as temporary_directory:
@@ -34,22 +34,19 @@ def format_terminal_report(
             data_file=str(Path(temporary_directory) / ".coverage"),
             config_file=config_file,
         )
-        selected_data = selected.get_data()
-        try:
-            for row in report.rows:
-                contexts = (
-                    (f"{static_context}|{context}" if static_context else context)
-                    for context in row.contexts
-                )
-                patterns = [f"^{re.escape(context)}$" for context in contexts]
-                data.set_query_contexts(patterns or ["(?!)"])
-                filename = measured_names.get(row.source.resolve(), str(row.source))
-                if data.has_arcs():
-                    selected_data.add_arcs({filename: data.arcs(filename) or []})
-                else:
-                    selected_data.add_lines({filename: data.lines(filename) or []})
-        finally:
-            data.set_query_contexts(None)
+        for row in report.rows:
+            contexts = (
+                (f"{static_context}|{context}" if static_context else context)
+                for context in row.contexts
+            )
+            patterns = [f"^{re.escape(context)}$" for context in contexts]
+            copy_source_data(
+                cov,
+                selected,
+                row.source,
+                patterns,
+                include_collection=row.source in report.collection_sources,
+            )
         selected.report(morfs=[str(row.source) for row in report.rows], file=output)
     for row in report.rows:
         if row.unavailable_contexts:

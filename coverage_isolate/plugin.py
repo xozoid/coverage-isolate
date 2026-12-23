@@ -14,6 +14,8 @@ from coverage_isolate.reporting import finish_session
 if TYPE_CHECKING:
     from collections.abc import Generator
 
+    from pluggy import Result
+
 
 def pytest_addoption(parser: pytest.Parser) -> None:
     """Register coverage-isolate options with pytest."""
@@ -49,6 +51,7 @@ def pytest_load_initial_conftests(
         return
     plugin_config.configure_early(early_config, args)
     yield
+    contexts.start_collection()
 
 
 def pytest_configure(config: plugin_config.PluginConfig) -> None:
@@ -59,6 +62,8 @@ def pytest_configure(config: plugin_config.PluginConfig) -> None:
 @pytest.hookimpl(trylast=True)
 def pytest_collection_finish(session: pytest.Session) -> None:
     """Resolve source mappings to the test files collected by pytest."""
+    if session.config.getoption("iso"):
+        contexts.finish_collection(session)
     plugin_selection.finish_collection(session)
 
 
@@ -86,3 +91,18 @@ def pytest_runtest_protocol(
     """
     del nextitem
     yield from contexts.run_test_in_context(item)
+
+
+@pytest.hookimpl(hookwrapper=True)
+def pytest_runtest_makereport(
+    item: pytest.Item,
+    call: pytest.CallInfo[None],
+) -> Generator[None, Result[pytest.TestReport], None]:
+    """Record test calls that ran even if they executed only import-time code.
+
+    Yields:
+        Control to pytest's test report hooks.
+    """
+    del call
+    outcome = yield
+    contexts.record_test_call(item, outcome.get_result())

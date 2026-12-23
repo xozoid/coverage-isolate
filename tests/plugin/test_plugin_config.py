@@ -427,3 +427,34 @@ def test_early_options_remove_only_terminal_coverage_reports(
 
     assert early_config.known_args_namespace.cov_report == expected_reports
     assert arguments == expected_args
+
+
+def test_early_hook_starts_collection_after_pytest_cov(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    early_config = SimpleNamespace(
+        known_args_namespace=SimpleNamespace(
+            iso=True,
+            cov_source=["src"],
+            cov_fail_under=0.0,
+        ),
+        stash=pytest.Stash(),
+    )
+    started: list[bool] = []
+
+    def validate(_config: pytest.Config) -> str:
+        return "ctrace"
+
+    monkeypatch.setattr(plugin_options, "_validate_early_options", validate)
+    monkeypatch.setattr(
+        coverage_contexts,
+        "start_collection",
+        lambda: started.append(True),
+    )
+    hook = pytest_load_initial_conftests(cast("pytest.Config", early_config), [])
+    next(hook)
+
+    with pytest.raises(StopIteration):
+        next(hook)
+
+    assert started == [True]

@@ -3,7 +3,8 @@
 from __future__ import annotations
 
 import sys
-from typing import TYPE_CHECKING, cast
+from pathlib import Path
+from typing import cast
 
 import coverage
 import pytest
@@ -11,16 +12,16 @@ import pytest
 import coverage_isolate.exceptions as exc
 from coverage_isolate.plugin_.contexts import warn_missing_contexts
 from coverage_isolate.plugin_.state import (
+    COLLECTION_SOURCES_KEY,
     CONTEXTS_KEY,
     COVERAGE_KEY,
+    EXECUTED_CONTEXTS_KEY,
     SOURCE_TESTS_KEY,
     THRESHOLD_KEY,
 )
 from coverage_isolate.reporting.analysis import analyze_coverage
+from coverage_isolate.reporting.models import CollectionInfo
 from coverage_isolate.reporting.terminal import format_terminal_report
-
-if TYPE_CHECKING:
-    from pathlib import Path
 
 
 def finish_session(session: pytest.Session) -> None:
@@ -57,6 +58,10 @@ def _report_isolated_coverage(session: pytest.Session, cov: coverage.Coverage) -
             source_tests,
             session.config.rootpath,
             threshold=session.config.stash.get(THRESHOLD_KEY, None),
+            collection=CollectionInfo(
+                session.config.stash.get(COLLECTION_SOURCES_KEY, frozenset[Path]()),
+                frozenset(session.config.stash.get(EXECUTED_CONTEXTS_KEY, set[str]())),
+            ),
         )
         formatted = (
             format_terminal_report(report_cov, report, config_file=config_file)

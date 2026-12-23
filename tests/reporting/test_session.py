@@ -23,6 +23,7 @@ if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
     from pathlib import Path
 
+    from coverage_isolate.reporting.models import CollectionInfo
     from tests.helpers import TreePaths, WriteTestTree
 
 
@@ -169,8 +170,15 @@ def test_sessionfinish_reports_isolated_coverage(
         _project_root: Path,
         *,
         threshold: float | None = None,
+        collection: CollectionInfo | None = None,
     ) -> CoverageReport:
-        return CoverageReport((), passed, threshold, 2)
+        return CoverageReport(
+            (),
+            passed,
+            threshold,
+            2,
+            collection.sources if collection else frozenset(),
+        )
 
     monkeypatch.setattr(reporting_session, "analyze_coverage", analyze)
 
@@ -258,8 +266,9 @@ def test_sessionfinish_reports_analysis_error(
         _project_root: Path,
         *,
         threshold: float | None = None,
+        collection: CollectionInfo | None = None,
     ) -> CoverageReport:
-        del threshold
+        del threshold, collection
         msg = "report failed"
         raise CoverageReportError(msg)
 
