@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING, cast
 
 import pytest
 
+from coverage_isolate import plugin
 from coverage_isolate.plugin import (
     pytest_configure,
     pytest_load_initial_conftests,
@@ -429,32 +430,19 @@ def test_early_options_remove_only_terminal_coverage_reports(
     assert arguments == expected_args
 
 
-def test_early_hook_starts_collection_after_pytest_cov(
+@pytest.mark.parametrize("iso", [True, False])
+def test_collection_context_starts_only_for_isolation(
     monkeypatch: pytest.MonkeyPatch,
+    iso: bool,
 ) -> None:
-    early_config = SimpleNamespace(
-        known_args_namespace=SimpleNamespace(
-            iso=True,
-            cov_source=["src"],
-            cov_fail_under=0.0,
-        ),
-        stash=pytest.Stash(),
-    )
+    early_config = SimpleNamespace(known_args_namespace=SimpleNamespace(iso=iso))
     started: list[bool] = []
-
-    def validate(_config: pytest.Config) -> str:
-        return "ctrace"
-
-    monkeypatch.setattr(plugin_options, "_validate_early_options", validate)
     monkeypatch.setattr(
         coverage_contexts,
         "start_collection",
         lambda: started.append(True),
     )
-    hook = pytest_load_initial_conftests(cast("pytest.Config", early_config), [])
-    next(hook)
 
-    with pytest.raises(StopIteration):
-        next(hook)
+    plugin.pytest_start_collection_context(cast("pytest.Config", early_config))
 
-    assert started == [True]
+    assert started == ([True] if iso else [])

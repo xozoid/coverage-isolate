@@ -34,6 +34,7 @@ def format_terminal_report(
             data_file=str(Path(temporary_directory) / ".coverage"),
             config_file=config_file,
         )
+        selected.set_option("report:contexts", None)
         for row in report.rows:
             contexts = (
                 (f"{static_context}|{context}" if static_context else context)

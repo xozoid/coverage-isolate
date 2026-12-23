@@ -16,6 +16,7 @@ from coverage_isolate.plugin_.state import (
     CONTEXTS_KEY,
     COVERAGE_KEY,
     EXECUTED_CONTEXTS_KEY,
+    SOURCE_TESTS_KEY,
 )
 
 if TYPE_CHECKING:
@@ -91,6 +92,7 @@ def warn_missing_contexts(
             if (f"{static_context}|{expected}" if static_context else expected)
             not in measured
         )
+    missing = _relevant_missing_contexts(session, missing)
     if missing:
         reporter = session.config.pluginmanager.get_plugin("terminalreporter")
         if reporter is not None:
@@ -100,6 +102,33 @@ def warn_missing_contexts(
                 "or coverage collection may be incomplete.",
                 yellow=True,
             )
+
+
+def _relevant_missing_contexts(
+    session: pytest.Session,
+    missing: list[str],
+) -> list[str]:
+    """Keep warnings for mapped files that lack usable collection coverage.
+
+    Returns:
+        Missing contexts that could affect an isolated source report.
+    """
+    mappings = session.config.stash.get(SOURCE_TESTS_KEY, None)
+    if mappings is None:
+        return missing
+    sources_by_context: dict[str, set[Path]] = {}
+    for source, test_files in mappings.items():
+        for test_file in test_files:
+            context = _path_context(test_file, session.config.rootpath)
+            sources_by_context.setdefault(context, set()).add(source)
+    imported = session.config.stash.get(COLLECTION_SOURCES_KEY, frozenset[Path]())
+    executed = session.config.stash.get(EXECUTED_CONTEXTS_KEY, set[str]())
+    return [
+        context
+        for context in missing
+        if context in sources_by_context
+        and not (context in executed and sources_by_context[context] <= imported)
+    ]
 
 
 def record_test_call(item: pytest.Item, report: pytest.TestReport) -> None:
@@ -116,9 +145,18 @@ def _item_context(item: pytest.Item) -> str:
     Returns:
         A project-relative or absolute test-file path.
     """
-    resolved_path = item.path.resolve()
+    return _path_context(item.path, item.config.rootpath)
+
+
+def _path_context(path: Path, root: Path) -> str:
+    """Return a test path relative to the project where possible.
+
+    Returns:
+        A project-relative or absolute test-file path.
+    """
+    resolved_path = path.resolve()
     try:
-        return resolved_path.relative_to(item.config.rootpath.resolve()).as_posix()
+        return resolved_path.relative_to(root.resolve()).as_posix()
     except ValueError:
         return resolved_path.as_posix()
 

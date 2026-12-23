@@ -70,7 +70,7 @@ def use():
     assert "80%" in format_terminal_report(cov, report, config_file=False)
 
 
-def test_collection_does_not_credit_class_or_function_bodies(
+def test_collection_credits_class_scope_but_not_function_bodies(
     write_test_tree: WriteTestTree[TreePaths],
     tmp_path: Path,
 ) -> None:
@@ -99,9 +99,9 @@ VALUE = 3
         collection=collection,
     )
 
-    assert report.rows[0].missing == "2, 4"
+    assert report.rows[0].missing == "4"
     assert not report.rows[0].unavailable_contexts
-    assert "60%" in format_terminal_report(cov, report, config_file=False)
+    assert "80%" in format_terminal_report(cov, report, config_file=False)
 
 
 def test_collection_does_not_credit_branch_outcomes(

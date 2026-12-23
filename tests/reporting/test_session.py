@@ -363,3 +363,59 @@ def test_sessionfinish_warns_when_a_context_has_no_measured_lines(
             "could not verify coverage contexts for: tests/test_sample.py" in line
             for line in reporter.messages
         )
+
+
+def test_missing_context_warning_excludes_irrelevant_and_import_only_tests(
+    plugin_config: PluginConfig,
+    session_finish_setup: SessionFinishSetup,
+) -> None:
+    session, data = session_finish_setup
+    data.set_context("other")
+    data.add_lines({"measured.py": {1}})
+    data.write()
+    root = plugin_config.rootpath
+    imported = root / "imported.py"
+    missing_source = root / "missing.py"
+    plugin_config.stash[plugin_state.SOURCE_TESTS_KEY] = {
+        imported: (root / "tests/import_only.py", root / "tests/not_run.py"),
+        missing_source: (root / "tests/missing.py",),
+    }
+    plugin_config.stash[plugin_state.COLLECTION_SOURCES_KEY] = frozenset({imported})
+    plugin_config.stash[plugin_state.EXECUTED_CONTEXTS_KEY] = {
+        "tests/import_only.py",
+        "tests/missing.py",
+        "tests/unmapped.py",
+    }
+    messages: list[str] = []
+
+    class TerminalReporter:
+        @staticmethod
+        def write_line(message: str, *, yellow: bool) -> None:
+            assert yellow
+            messages.append(message)
+
+    class PluginManager:
+        @staticmethod
+        def get_plugin(name: str) -> TerminalReporter:
+            assert name == "terminalreporter"
+            return TerminalReporter()
+
+    plugin_config.pluginmanager = PluginManager()
+    expected = {
+        "tests/import_only.py",
+        "tests/not_run.py",
+        "tests/missing.py",
+        "tests/unmapped.py",
+    }
+
+    coverage_contexts.warn_missing_contexts(
+        session,
+        plugin_config.stash[plugin_state.COVERAGE_KEY],
+        expected,
+    )
+
+    assert len(messages) == 1
+    assert "tests/not_run.py" in messages[0]
+    assert "tests/missing.py" in messages[0]
+    assert "tests/import_only.py" not in messages[0]
+    assert "tests/unmapped.py" not in messages[0]

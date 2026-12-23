@@ -67,10 +67,10 @@ def copy_source_data(
 
 
 def _collection_lines(cov: coverage.Coverage, source: Path, filename: str) -> set[int]:
-    """Return executed module-scope lines, excluding function and class bodies.
+    """Return executed module and class lines, excluding function bodies.
 
     Returns:
-        Executed collection lines belonging to module scope.
+        Executed collection lines outside function bodies.
     """
     static = cov.get_option("run:context")
     context = f"{static}|{COLLECTION_CONTEXT}" if static else COLLECTION_CONTEXT
@@ -80,7 +80,7 @@ def _collection_lines(cov: coverage.Coverage, source: Path, filename: str) -> se
     with tokenize.open(source) as stream:
         tree = ast.parse(stream.read(), filename=str(source))
     for node in ast.walk(tree):
-        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
             for statement in node.body:
                 executed.difference_update(
                     range(

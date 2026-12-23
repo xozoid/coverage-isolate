@@ -51,7 +51,13 @@ def pytest_load_initial_conftests(
         return
     plugin_config.configure_early(early_config, args)
     yield
-    contexts.start_collection()
+
+
+@pytest.hookimpl(specname="pytest_load_initial_conftests")
+def pytest_start_collection_context(early_config: pytest.Config) -> None:
+    """Start the collection context after pytest-cov, before initial conftests."""
+    if getattr(early_config.known_args_namespace, "iso", False):
+        contexts.start_collection()
 
 
 def pytest_configure(config: plugin_config.PluginConfig) -> None:

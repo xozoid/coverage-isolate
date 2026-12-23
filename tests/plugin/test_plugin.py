@@ -267,7 +267,7 @@ def test_sample() -> None:
     assert "could not verify coverage contexts for: test_sample.py" in result.stdout
 
 
-def test_iso_warns_when_executed_test_file_has_no_measured_context(
+def test_iso_accepts_executed_test_file_with_collection_coverage(
     write_plugin_project: WriteTestTree[Path],
 ) -> None:
     project = write_plugin_project(
@@ -308,9 +308,7 @@ def test_second() -> None:
     result = run_pytest(project, "--iso", "--cov-report=")
 
     assert result.returncode == 0, result.stdout + result.stderr
-    warning = "could not verify coverage contexts for: tests/test_second.py"
-    assert warning in result.stdout
-    assert "tests may not execute measured code" in result.stdout.lower()
+    assert "could not verify coverage contexts" not in result.stdout
 
 
 def test_iso_allows_a_skipped_test_file(
