@@ -91,6 +91,34 @@ def test_terminal_report_marks_unavailable_contexts(
     assert "0%" in output
 
 
+def test_terminal_report_explains_threshold_failure(
+    write_test_tree: WriteTestTree[TreePaths],
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("COVERAGE_CORE", "ctrace")
+    root, (source,), _ = write_test_tree(
+        ("subject.py", "value = 1\nif value:\n    result = 2\nelse:\n    result = 3\n"),
+    )
+    cov = coverage.Coverage(data_file=tmp_path / ".coverage", config_file=False)
+    cov.start()
+    cov.switch_context("tests/test_subject.py")
+    runpy.run_path(str(source))
+    cov.stop()
+    cov.save()
+    report = analyze_coverage(
+        cov,
+        {source: (root / "tests/test_subject.py",)},
+        root,
+        threshold=100,
+    )
+
+    output = format_terminal_report(cov, report, config_file=False)
+
+    assert f"FAIL: {source}: coverage" in output
+    assert "is below the 100% threshold" in output
+
+
 def test_terminal_report_filters_each_source_to_its_own_contexts(
     write_test_tree: WriteTestTree[TreePaths],
     tmp_path: Path,

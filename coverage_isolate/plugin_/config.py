@@ -10,7 +10,7 @@ import pytest
 
 import coverage_isolate.exceptions as exc
 from coverage_isolate.config import load_config
-from coverage_isolate.plugin_.state import THRESHOLD_KEY
+from coverage_isolate.plugin_.state import DEFAULT_DATA_FILE_KEY, THRESHOLD_KEY
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -48,6 +48,11 @@ def configure_early(early_config: pytest.Config, args: list[str]) -> None:
         args.insert(separator, "--cov")
         options.cov_source = [True]
     configured_core = _validate_early_options(early_config)
+    config_file = cast("str | bool", getattr(options, "cov_config", True))
+    cov = coverage.Coverage(config_file=config_file)
+    if "COVERAGE_FILE" not in os.environ and cov.config.data_file == ".coverage":
+        os.environ["COVERAGE_FILE"] = str(early_config.rootpath / ".coverage-isolate")
+        early_config.stash[DEFAULT_DATA_FILE_KEY] = True
     configured_threshold = getattr(options, "cov_fail_under", None)
     if configured_threshold is None:
         config_file = cast("str | bool", getattr(options, "cov_config", True))

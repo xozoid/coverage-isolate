@@ -16,6 +16,8 @@ __pycache__/
 
 # Coverage output
 .coverage
+.coverage-isolate
+.coverage-isolate.*
 .coverage.*
 coverage.xml
 coverage.json

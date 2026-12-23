@@ -118,7 +118,7 @@ def test_other():
     result = run_pytest(project, "--iso", "--cov-report=")
 
     assert result.returncode == 0, result.stdout + result.stderr
-    data = CoverageData(basename=str(project / ".coverage"))
+    data = CoverageData(basename=str(project / ".coverage-isolate"))
     data.read()
     contexts = set(data.measured_contexts())
     assert "tests/test_first.py" in contexts
@@ -132,7 +132,7 @@ def test_iso_starts_coverage(
     result = run_pytest(sample_plugin_project, "--iso")
 
     assert result.returncode == 0, result.stdout + result.stderr
-    data = CoverageData(basename=str(sample_plugin_project / ".coverage"))
+    data = CoverageData(basename=str(sample_plugin_project / ".coverage-isolate"))
     data.read()
     assert "test_sample.py" in data.measured_contexts()
 
@@ -149,7 +149,7 @@ def test_iso_rejects_cov_context_without_erasing_existing_data(
 ) -> None:
     first = run_pytest(sample_plugin_project, "--iso", "--cov-report=")
     assert first.returncode == 0, first.stdout + first.stderr
-    previous_data = (sample_plugin_project / ".coverage").read_bytes()
+    previous_data = (sample_plugin_project / ".coverage-isolate").read_bytes()
 
     result = run_pytest(
         sample_plugin_project,
@@ -160,7 +160,7 @@ def test_iso_rejects_cov_context_without_erasing_existing_data(
 
     assert result.returncode != 0
     assert "cannot be combined" in result.stderr
-    assert (sample_plugin_project / ".coverage").read_bytes() == previous_data
+    assert (sample_plugin_project / ".coverage-isolate").read_bytes() == previous_data
 
 
 def test_iso_uses_context_capable_core_when_unconfigured(
@@ -180,14 +180,14 @@ def test_iso_rejects_sysmon_core_before_changing_existing_data(
 ) -> None:
     first = run_pytest(sample_plugin_project, "--iso", "--cov-report=")
     assert first.returncode == 0, first.stdout + first.stderr
-    previous_data = (sample_plugin_project / ".coverage").read_bytes()
+    previous_data = (sample_plugin_project / ".coverage-isolate").read_bytes()
     monkeypatch.setenv("COVERAGE_CORE", "sysmon")
 
     result = run_pytest(sample_plugin_project, "--iso", "--cov-report=")
 
     assert result.returncode != 0
     assert "cannot use coverage.py's sysmon core" in result.stderr
-    assert (sample_plugin_project / ".coverage").read_bytes() == previous_data
+    assert (sample_plugin_project / ".coverage-isolate").read_bytes() == previous_data
 
 
 def test_iso_supports_options_before_test_selection_separator(
@@ -368,13 +368,13 @@ def test_iso_rejects_append_without_changing_existing_data(
     tmp_path = sample_plugin_project
     first = run_pytest(tmp_path, "--iso", "--cov-report=")
     assert first.returncode == 0, first.stdout + first.stderr
-    previous_data = (tmp_path / ".coverage").read_bytes()
+    previous_data = (tmp_path / ".coverage-isolate").read_bytes()
 
     result = run_pytest(tmp_path, "--iso", "--cov-append", "--cov-report=")
 
     assert result.returncode != 0
     assert "cannot be combined with --cov-append" in result.stderr
-    assert (tmp_path / ".coverage").read_bytes() == previous_data
+    assert (tmp_path / ".coverage-isolate").read_bytes() == previous_data
 
 
 @pytest.mark.parametrize(

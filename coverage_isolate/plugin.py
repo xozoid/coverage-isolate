@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 from typing import TYPE_CHECKING
 
 import pytest
@@ -9,6 +10,7 @@ import pytest
 from coverage_isolate.plugin_ import config as plugin_config
 from coverage_isolate.plugin_ import contexts
 from coverage_isolate.plugin_ import selection as plugin_selection
+from coverage_isolate.plugin_.state import DEFAULT_DATA_FILE_KEY
 from coverage_isolate.reporting import finish_session
 
 if TYPE_CHECKING:
@@ -49,6 +51,7 @@ def pytest_load_initial_conftests(
     if not getattr(options, "iso", False):
         yield
         return
+    plugin_selection.select_source_arguments(early_config, args)
     plugin_config.configure_early(early_config, args)
     yield
 
@@ -63,6 +66,12 @@ def pytest_start_collection_context(early_config: pytest.Config) -> None:
 def pytest_configure(config: plugin_config.PluginConfig) -> None:
     """Validate pytest options."""
     plugin_config.validate_options(config)
+
+
+def pytest_unconfigure(config: pytest.Config) -> None:
+    """Restore the environment after selecting the isolated data file."""
+    if config.stash.get(DEFAULT_DATA_FILE_KEY, False):
+        os.environ.pop("COVERAGE_FILE", None)
 
 
 @pytest.hookimpl(trylast=True)
