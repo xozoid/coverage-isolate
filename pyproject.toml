@@ -88,7 +88,7 @@ target-version = "py312"
 
 [tool.ruff.lint]
 ignore = [
-  "incorrect-blank-line-before-class",
+  "incorrect-blank-line-before-class-docstring",
   "missing-copyright-notice",
   "undocumented-public-package",
 ]
@@ -108,14 +108,14 @@ ban-relative-imports = "all"
 "!**/conftest.py" = ["pytest-fixture-autouse"]
 "tests/**/*.py" = [
   "assert",
-  "boolean-type-hint-positional-argument",
+  "boolean-annotated-positional-parameter",
   "import-private-name",
   "magic-value-comparison",
   "private-member-access",
   "suspicious-non-cryptographic-random-usage",
   "suspicious-subprocess-import",
-  "too-many-arguments",
-  "too-many-positional-arguments",
+  "too-many-parameters",
+  "too-many-positional-parameters",
   "undocumented-magic-method",
   "undocumented-public-class",
   "undocumented-public-function",
@@ -123,7 +123,7 @@ ban-relative-imports = "all"
   "undocumented-public-method",
   "undocumented-public-module",
   "undocumented-public-nested-class",
-  "unused-function-argument",
+  "unused-function-parameter",
 ]
 "tests/test_cli.py" = ["subprocess-without-shell-equals-true"]
 
