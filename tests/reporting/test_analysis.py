@@ -118,6 +118,30 @@ def test_context_mismatch_marks_row_failed_and_formats_diagnostic(
     assert "context unavailable" in report.format()
 
 
+def test_registered_context_without_lines_is_unavailable(
+    tmp_path: Path,
+    write_test_tree: WriteTestTree[TreePaths],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    root, (source,), _ = write_test_tree(("subject.py", "value = 1"))
+    cov = coverage.Coverage(data_file=tmp_path / ".coverage", config_file=False)
+    cov.start()
+    cov.switch_context("tests/other.py")
+    runpy.run_path(str(source))
+    cov.stop()
+    data = cov.get_data()
+    monkeypatch.setattr(data, "measured_contexts", lambda: {"tests/test_expected.py"})
+
+    report = reporting.analyze_coverage(
+        cov,
+        {source: (root / "tests/test_expected.py",)},
+        root,
+    )
+
+    assert not report.passed
+    assert report.rows[0].unavailable_contexts == ("tests/test_expected.py",)
+
+
 def test_per_file_threshold_uses_combined_line_and_branch_percentage(
     tmp_path: Path,
     write_test_tree: WriteTestTree[TreePaths],

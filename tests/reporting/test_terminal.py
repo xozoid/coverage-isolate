@@ -3,6 +3,7 @@ from __future__ import annotations
 import runpy
 from dataclasses import replace
 from typing import TYPE_CHECKING
+from unittest.mock import patch
 
 import coverage
 import pytest
@@ -52,8 +53,16 @@ if value:
         threshold=100,
     )
 
-    output = format_terminal_report(cov, report, config_file=False)
+    with patch.object(
+        coverage.Coverage,
+        "report",
+        autospec=True,
+        side_effect=coverage.Coverage.report,
+    ) as printer:
+        output = format_terminal_report(cov, report, config_file=False)
 
+    assert printer.call_count == 1
+    assert printer.call_args.kwargs["morfs"] == [str(source)]
     assert "Name " in output
     assert "TOTAL " in output
     assert "100%" in output

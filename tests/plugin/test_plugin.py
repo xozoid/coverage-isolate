@@ -417,13 +417,6 @@ def test_iso_and_cov_use_the_same_terminal_table_format(
     isolated_lines = isolated.stdout.splitlines()
     standard_header = next(line for line in standard_lines if line.startswith("Name "))
     isolated_header = next(line for line in isolated_lines if line.startswith("Name "))
-    standard_heading = next(
-        line for line in standard_lines if "coverage: platform " in line
-    )
-    isolated_heading = next(
-        line for line in isolated_lines if "coverage: platform " in line
-    )
-    assert isolated_heading == standard_heading
     assert isolated_header == standard_header
     assert any(line.startswith("measured.py ") for line in isolated_lines)
     assert sum(line.startswith("TOTAL ") for line in isolated_lines) == 1

@@ -75,7 +75,12 @@ def analyze_coverage(
     options = _AnalysisOptions(
         cov=cov,
         project_root=project_root,
-        measured=data.measured_contexts(),
+        measured={
+            context
+            for filename in data.measured_files()
+            for line_contexts in data.contexts_by_lineno(filename).values()
+            for context in line_contexts
+        },
         static_context=(
             configured_context if isinstance(configured_context, str) else None
         ),
