@@ -462,3 +462,69 @@ source = ["src"]
     assert "src/last.py" in result.stderr
     assert "tests/test_first.py" in result.stderr
     assert "tests/test_last.py" in result.stderr
+
+
+@pytest.mark.parametrize("absolute", [False, True])
+def test_multiple_source_roots_and_fixture_lifecycles(
+    write_plugin_project: WriteTestTree[Path],
+    absolute: bool,
+) -> None:
+    project = write_plugin_project(
+        (
+            "pyproject.toml",
+            """\
+[tool.coverage.run]
+source = ["first", "second"]
+branch = true
+[tool.coverage-isolate.test-paths]
+"first/alpha.py" = "tests/test_both.py"
+"second/beta.py" = "tests/test_both.py"
+""",
+        ),
+        (
+            "first/alpha.py",
+            """\
+def value():
+    return 1
+""",
+        ),
+        (
+            "second/beta.py",
+            """\
+def value():
+    return 2
+""",
+        ),
+        (
+            "tests/test_both.py",
+            """\
+import pytest
+from first import alpha
+from second import beta
+
+@pytest.fixture(scope="session", autouse=True)
+def session_marker():
+    with open("sessions", "a") as marker:
+        marker.write("session\\n")
+
+@pytest.fixture(scope="module")
+def values():
+    with open("modules", "a") as marker:
+        marker.write("module\\n")
+    return alpha.value(), beta.value()
+
+@pytest.mark.parametrize("index, expected", [(0, 1), (1, 2)])
+def test_values(values, index, expected):
+    assert values[index] == expected
+""",
+        ),
+    )
+    target = str(project / "tests/test_both.py") if absolute else "tests/test_both.py"
+    result = run_pytest(project, "--iso", target)
+
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "2 passed" in result.stdout
+    assert "first/alpha.py" in result.stdout
+    assert "second/beta.py" in result.stdout
+    assert (project / "sessions").read_text() == "session\n"
+    assert (project / "modules").read_text() == "module\n"
