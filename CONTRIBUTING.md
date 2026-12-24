@@ -46,6 +46,12 @@ The coverage report enforces the configured 100% minimum. `tools/linters.sh` run
 format, Prettier, `Taplo`, and sorts `.txt` files. These scripts apply formatting
 changes; review the resulting diff.
 
+The xdist integration tests run in a separate CI job with `pytest-xdist==3.9.0`. To run
+them locally, install that version into the project environment with
+`uv pip install --python .venv/bin/python pytest-xdist==3.9.0`, then run
+`uv run --no-sync pytest tests/plugin/test_xdist.py`. pytest-xdist is optional for users
+and isn't enabled automatically.
+
 `uv run prek run --all-files` runs the configured hooks against all files. The hooks
 include Ruff lint and format, `codespell`, `Taplo`, `basedpyright`, `.txt` sorting,
 standard file checks, Vale, and Prettier. `tools/env.sh` installs the Git hooks so
