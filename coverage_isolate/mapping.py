@@ -68,11 +68,12 @@ def map_sources_to_tests(
 
         root, test_root = _source_roots(path, config)
         relative = path.relative_to(root)
+        stems = _candidate_stems(path)
         candidates = tuple(
             candidate
             for candidate in (
-                test_root / relative.parent / f"test_{path.stem}.py",
-                test_root / relative.parent / path.stem,
+                *(test_root / relative.parent / f"test_{name}.py" for name in stems),
+                *(test_root / relative.parent / name for name in stems),
                 test_root / relative.parent,
             )
             if candidate != test_root
@@ -106,6 +107,19 @@ def map_sources_to_tests(
     if missing:
         raise exc.MappingError(os.linesep.join(missing))
     return result
+
+
+def _candidate_stems(path: Path) -> tuple[str, ...]:
+    """Return literal and unambiguous underscore-stripped source names."""
+    stem = path.stem.lstrip("_")
+    if not stem or stem == path.stem:
+        return (path.stem,)
+    if any(
+        sibling != path and sibling.stem.lstrip("_") == stem
+        for sibling in path.parent.glob("*.py")
+    ):
+        return (path.stem,)
+    return path.stem, stem
 
 
 def expand_test_targets(
