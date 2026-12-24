@@ -27,6 +27,11 @@ Source selection and file omissions use Coverage.py's settings, including `run.o
 mapping will use pytest's `testpaths` by default, falling back to `tests` when it's
 unset.
 
+Conventional test names retain leading underscores when a matching test exists;
+otherwise, `pkg/_enum.py` can map to `tests/test_enum.py`. This fallback applies only
+when no sibling Python file has the same name after stripping leading underscores. Use
+an explicit test path to resolve a collision.
+
 ## Test-file contexts
 
 `pytest --iso` starts pytest-cov and reports each configured source file using coverage

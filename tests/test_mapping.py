@@ -77,6 +77,73 @@ def test_conventional_mapping_tries_file_then_directory_candidates(
     assert map_sources_to_tests([source], config)[source] == dirs
 
 
+@pytest.mark.parametrize("name", ["_enum", "__enum"])
+def test_conventional_mapping_strips_leading_underscores(
+    write_test_tree: WriteTestTree[TreePaths],
+    name: str,
+) -> None:
+    root, (source, target), _ = write_test_tree(
+        f"pkg/{name}.py",
+        "tests/test_enum.py",
+    )
+
+    assert map_sources_to_tests([source], _config(root, source=("pkg",))) == {
+        source: (target,),
+    }
+
+
+def test_conventional_mapping_prefers_literal_name(
+    write_test_tree: WriteTestTree[TreePaths],
+) -> None:
+    root, (source, literal, _), _ = write_test_tree(
+        "pkg/_enum.py",
+        "tests/test__enum.py",
+        "tests/test_enum.py",
+    )
+
+    assert map_sources_to_tests([source], _config(root, source=("pkg",))) == {
+        source: (literal,),
+    }
+
+
+def test_conventional_mapping_strips_underscores_for_test_directory(
+    write_test_tree: WriteTestTree[TreePaths],
+) -> None:
+    root, (source,), (target,) = write_test_tree(
+        "pkg/_enum.py",
+        directories=("tests/enum",),
+    )
+
+    assert map_sources_to_tests([source], _config(root, source=("pkg",))) == {
+        source: (target,),
+    }
+
+
+def test_conventional_mapping_preserves_all_underscore_stem(
+    write_test_tree: WriteTestTree[TreePaths],
+) -> None:
+    root, (source, target), _ = write_test_tree("pkg/_.py", "tests/test__.py")
+
+    assert map_sources_to_tests([source], _config(root, source=("pkg",))) == {
+        source: (target,),
+    }
+
+
+@pytest.mark.parametrize("sibling", ["enum.py", "__enum.py"])
+def test_conventional_mapping_does_not_strip_ambiguous_names(
+    write_test_tree: WriteTestTree[TreePaths],
+    sibling: str,
+) -> None:
+    root, (source, _, _), _ = write_test_tree(
+        "pkg/_enum.py",
+        f"pkg/{sibling}",
+        "tests/test_enum.py",
+    )
+
+    with pytest.raises(MappingError, match="No test target found"):
+        map_sources_to_tests([source], _config(root, source=("pkg",)))
+
+
 def test_does_not_fall_back_to_entire_test_root(
     write_test_tree: WriteTestTree[TreePaths],
 ) -> None:
