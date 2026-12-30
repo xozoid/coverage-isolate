@@ -11,6 +11,10 @@ description: >-
 Use the repository's declared dependency mechanisms and preserve consistency between
 metadata, lockfiles, CI, and hooks.
 
+For routine updates to exact-pinned Python dependencies, use
+`python tools/update_dependencies.py`. It resolves all pins together, updates `uv.lock`,
+formats `pyproject.toml`, and synchronizes hook revisions.
+
 - Manage Python dependencies with `uv` and declarations in `pyproject.toml`. Use
   `uv add`, `uv remove`, or an intentional metadata edit followed by `uv lock`; commit
   the resulting `uv.lock` changes.

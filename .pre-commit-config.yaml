@@ -22,7 +22,7 @@ repos:
     hooks:
       - id: taplo-format
   - repo: https://github.com/DetachHead/basedpyright-prek-mirror
-    rev: 1.40.2
+    rev: 1.40.3
     hooks:
       - id: basedpyright
         language: system

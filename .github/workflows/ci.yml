@@ -105,7 +105,9 @@ jobs:
           python-version: "3.15"
           enable-cache: true
       - run: uv sync --locked --no-default-groups --group spell
-      - run: uv run --no-sync codespell .
+      - run: |
+          git ls-files --cached --others --exclude-standard -z -- . \
+            | xargs -0 uv run --no-sync codespell
   coverage:
     runs-on: ubuntu-latest
     steps:

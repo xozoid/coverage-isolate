@@ -19,17 +19,16 @@ collect_ignore = ["data"]
 
 def pytest_make_parametrize_id(
     config: pytest.Config,
-    val: Iterable[object] | Decimal | Path | object,
+    val: object,
     argname: str,
 ) -> str | None:
     if isinstance(val, dt.date):
         return val.isoformat()
-    if isinstance(val, Iterable):
-        return str(cast("Iterable[object]", val))
-    if isinstance(val, Decimal | Path):
-        return str(val)
+    if isinstance(val, Iterable | Decimal | Path):
+        return str(cast("object", val))
     if callable(val):
-        return val.__name__
+        name: object = getattr(val, "__name__", None)
+        return name if isinstance(name, str) else None
     return None
 
 
