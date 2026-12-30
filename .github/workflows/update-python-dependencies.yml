@@ -1,0 +1,39 @@
+name: Update Python dependencies
+
+on:
+  schedule:
+    - cron: "23 8 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: update-python-dependencies
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
+        with:
+          python-version: "3.12"
+      - run: uv sync --locked --no-default-groups --group format
+      - run: python tools/update_dependencies.py
+      - name: Create pull request
+        uses: peter-evans/create-pull-request@v8
+        with:
+          branch: automation/update-python-dependencies
+          commit-message: "chore: update Python dependencies"
+          title: "chore: update Python dependencies"
+          body: |
+            Update Python dependency pins and the lockfile, and synchronize hook revisions.
+
+            Approve the workflow runs on this pull request to run CI.
+          add-paths: |
+            pyproject.toml
+            uv.lock
+            .pre-commit-config.yaml

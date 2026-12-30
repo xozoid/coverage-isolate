@@ -29,8 +29,8 @@ unpinned. The `dev` group includes all groups for the complete local environment
 `format` group includes `prek` for its text file sorting hook; CI selects only the
 groups each independent job needs. Update npm development dependencies with
 `npm install --save-dev package-name` and commit both `package.json` and
-`package-lock.json`. Dependabot also checks uv, npm, and GitHub Actions dependencies
-weekly.
+`package-lock.json`. Dependabot checks npm and GitHub Actions dependencies weekly.
+Dependabot security updates run independently when enabled in repository settings.
 
 ## Tests and checks
 
@@ -42,9 +42,10 @@ uv run pytest --cov -p no:coverage-isolate
 ```
 
 The coverage report enforces the configured 100% minimum. `tools/linters.sh` runs Ruff,
-`basedpyright`, `codespell`, and Vale (errors only). `tools/formatters.sh` runs Ruff
-format, Prettier, `Taplo`, and sorts `.txt` files. These scripts apply formatting
-changes; review the resulting diff.
+`basedpyright`, `codespell`, and Vale (errors only). The spelling and prose checks
+respect Git ignore rules. The lint script syncs Vale styles and needs network access.
+`tools/formatters.sh` runs Ruff format, Prettier, `Taplo`, and sorts `.txt` files. These
+scripts apply formatting changes; review the resulting diff.
 
 The xdist integration tests run in a separate CI job with `pytest-xdist==3.9.0`. To run
 them locally, install that version into the project environment with
@@ -62,17 +63,16 @@ then review and commit the lockfile changes.
 Test fixtures under `tests/data/` are excluded from linting, formatting, and hooks so
 they can contain invalid or unformatted input.
 
-Dependabot's weekly uv updates cover exact-pinned development dependencies. Its
-`increase` versioning strategy advances the manifest constraint, while the uv updater
-resolves and records the update in `uv.lock`. CI runs `sync-with-uv` on every pull
-request, including Dependabot pull requests. It installs the `prek` group, runs the
-hook, and fails if the hook would modify tracked files. If an update changes a tool
-revision represented in `.pre-commit-config.yaml`, run
-`uv run prek run --all-files sync-with-uv` and commit the generated change with the
-lockfile update. Dependabot doesn't provide an arbitrary post-update script in
-`dependabot.yml`; its
-[options reference](https://docs.github.com/en/code-security/reference/supply-chain-security/dependabot-options-reference)
-documents the supported update behavior.
+Run `python tools/update_dependencies.py` to update exact-pinned Python dependencies in
+the project and dependency groups. The script resolves the pins together, updates
+`uv.lock`, formats the manifest, and synchronizes hook revisions. Review the changes;
+the script doesn't update npm packages or GitHub Actions.
+
+The weekly **Update Python dependencies** workflow runs the script and opens or updates
+a pull request when it finds changes. It can also be started manually. Enable **Allow
+GitHub Actions to create and approve pull requests** in repository workflow settings,
+and approve the pull request's workflow runs to start CI. CI checks that `sync-with-uv`
+leaves tracked files unchanged on every pull request.
 
 ## Agent instructions and skills
 

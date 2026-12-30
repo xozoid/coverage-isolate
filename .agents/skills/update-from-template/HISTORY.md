@@ -2,7 +2,7 @@
 
 Template-Source: `xozoid/python-template`
 
-Template-Revision: `31aa6c49b9175ed9bcb5dea038d865a3223863ae`
+Template-Revision: `0030edeab484b22453a1ddc9e3ba14763bb1cd54`
 
 The revision is the full upstream template commit last fully applied to this project. It
 is not a commit from the target repository. Adoption sets the initial revision to the
@@ -24,6 +24,15 @@ or no longer relevant.
   `.agents/skills/project-initialization/SKILL.md`: Did not add this skill because
   project initialization is complete and that workflow is not applicable here. The later
   initialization changes were reviewed through
-  `31aa6c49b9175ed9bcb5dea038d865a3223863ae`, including the checklist addition for the
-  generated VCS version file. The skill remains inapplicable after adoption and is still
+  `0030edeab484b22453a1ddc9e3ba14763bb1cd54`, including the coverage and isolated-test
+  checklist changes. The skill remains inapplicable after adoption and is still
   intentionally omitted.
+
+- `70707cf5461cab757f9f3274753c34f67880d4bd`, `tests/conftest.py`: The template adds a
+  fixture that copies test data based on test names. This project uses its own test tree
+  fixture and existing data layout, so the additional fixture is unnecessary.
+- `7b94d5fe2b82b012bada2e4c548f928149a04583`, `.github/workflows/ci.yml`,
+  `pyproject.toml`, and contributor documentation: The template enables its installed
+  coverage-isolate plugin for isolated coverage. This project develops that plugin and
+  already tests its behavior extensively; its aggregate coverage run deliberately
+  disables the plugin. Preserve the project-specific coverage workflow and dependencies.

@@ -22,9 +22,15 @@ run_check() {
 
 run_check "Ruff" uv run ruff check .
 run_check "basedpyright" uv run basedpyright
-run_check "codespell" uv run codespell .
+run_codespell() {
+  git ls-files --cached --others --exclude-standard -z -- . \
+    | xargs -0 uv run codespell
+}
+
+run_check "codespell (gitignore-aware)" run_codespell
 
 run_vale() {
+  vale sync || return
   git ls-files --cached --others --exclude-standard -z -- \
     '*.md' '*.rst' '*.adoc' '*.txt' ':(exclude).vale/**' ':(exclude)tests/data/**' \
     | xargs -0 vale --minAlertLevel=error --output=line

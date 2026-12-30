@@ -41,10 +41,10 @@ format = [
   { include-group = "prek" },
 ]
 lint = ["ruff==0.17.8"]
-prek = ["prek==0.6.1"]
+prek = ["prek==0.6.2"]
 spell = ["codespell==2.4.3"]
 test = ["pytest==9.2.0"]
-types = ["basedpyright==1.40.2", { include-group = "test" }]
+types = ["basedpyright==1.40.3", { include-group = "test" }]
 
 [tool.basedpyright]
 exclude = ["tests/data"]
