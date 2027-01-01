@@ -2,12 +2,12 @@
 
 ## Environment and dependencies
 
-Install Git, Python 3.12 or later, `uv`, Node.js 24 or later with npm, and Vale. Run
+Install Git, Python 3.12 or later, `uv`, and Node.js 24 or later with npm. Run
 `tools/env.sh` from any directory in the repository to sync the locked Python
 dependencies, install `prek` Git hooks, fetch Vale styles, run `npm ci`, and create
-`.env` and `.env.leave` if they aren't present. The script installs Vale when needed
-through a supported package manager. Use `tools/env.sh --upgrade` to upgrade Python
-dependencies before setup.
+`.env` and `.env.leave` if they aren't present. The script installs the Vale release
+pinned in `.vale.ini` into `.venv/bin/vale`. Use `tools/env.sh --upgrade` to upgrade
+Python dependencies before setup.
 
 Add Python development dependencies to the appropriate group in `pyproject.toml`
 (`lint`, `spell`, `test`, `coverage`, `types`, `format`, `prek`, or the aggregate `dev`
@@ -63,15 +63,16 @@ then review and commit the lockfile changes.
 Test fixtures under `tests/data/` are excluded from linting, formatting, and hooks so
 they can contain invalid or unformatted input.
 
-Run `python tools/update_dependencies.py` to update exact-pinned Python dependencies in
-the project and dependency groups. The script resolves the pins together, updates
-`uv.lock`, formats the manifest, and synchronizes hook revisions. Review the changes;
-the script doesn't update npm packages or GitHub Actions.
+Run `python tools/update_dependencies.py` to update the Vale release pin and
+exact-pinned Python dependencies in the project and dependency groups. The script
+resolves the pins together, updates `uv.lock`, formats the manifest, and synchronizes
+hook revisions. Review the changes; the script doesn't update npm packages or GitHub
+Actions.
 
-The weekly **Update Python dependencies** workflow runs the script and opens or updates
-a pull request when it finds changes. It can also be started manually. Enable **Allow
-GitHub Actions to create and approve pull requests** in repository workflow settings,
-and approve the pull request's workflow runs to start CI. CI checks that `sync-with-uv`
+The weekly **Update dependencies** workflow runs the script and opens or updates a pull
+request when it finds changes. It can also be started manually. Enable **Allow GitHub
+Actions to create and approve pull requests** in repository workflow settings, and
+approve the pull request's workflow runs to start CI. CI checks that `sync-with-uv`
 leaves tracked files unchanged on every pull request.
 
 ## Agent instructions and skills
@@ -83,6 +84,8 @@ expectations, while skills provide checklists for particular tasks. Contributors
 extend or maintain skills by adding a narrowly scoped directory and a valid `SKILL.md`,
 then updating its instructions when project workflows change. See the
 [Agent Skills specification](https://agentskills.io/specification) for the format.
+
+Fixture and test selection guidance lives in `.agents/skills/testing/SKILL.md`.
 
 This project records the full upstream template commit used during adoption in
 `.agents/skills/update-from-template/HISTORY.md`. For later updates, compare and migrate

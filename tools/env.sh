@@ -24,28 +24,33 @@ if ! command -v uv >/dev/null 2>&1; then
   exit 1
 fi
 
+vale_version=$(sed -n 's/^# version: *//p' .vale.ini)
+if [ -z "$vale_version" ]; then
+  printf '.vale.ini must contain a "# version: X.Y.Z" line naming the Vale release.\n' >&2
+  exit 1
+fi
+vale_bin=.venv/bin/vale
+
 install_vale() {
-  if command -v vale >/dev/null 2>&1; then
+  if [ -x "$vale_bin" ] && [ "$("$vale_bin" --version)" = "vale version $vale_version" ]; then
     return
   fi
 
-  if command -v brew >/dev/null 2>&1; then
-    brew install vale
-  elif command -v apt-get >/dev/null 2>&1; then
-    sudo apt-get update
-    sudo apt-get install -y vale
-  elif command -v pacman >/dev/null 2>&1; then
-    sudo pacman -S --needed vale
-  elif command -v snap >/dev/null 2>&1; then
-    sudo snap install vale
-  elif command -v go >/dev/null 2>&1; then
-    go install github.com/vale-cli/vale/v3/cmd/vale@latest
-    PATH="$PATH:$(go env GOPATH)/bin"
-    export PATH
-  else
-    printf 'Install Vale using the instructions at https://vale.sh/docs/ before retrying.\n' >&2
+  case "$(uname -s)-$(uname -m)" in
+  Linux-x86_64) vale_platform=Linux_64-bit ;;
+  Linux-aarch64 | Linux-arm64) vale_platform=Linux_arm64 ;;
+  Darwin-x86_64) vale_platform=macOS_64-bit ;;
+  Darwin-arm64) vale_platform=macOS_arm64 ;;
+  *)
+    printf 'No Vale %s release for %s %s. Install it from https://vale.sh/docs/ into %s.\n' \
+      "$vale_version" "$(uname -s)" "$(uname -m)" "$vale_bin" >&2
     return 1
-  fi
+    ;;
+  esac
+
+  vale_url="https://github.com/vale-cli/vale/releases/download/v$vale_version/vale_${vale_version}_$vale_platform.tar.gz"
+  curl -fsSL "$vale_url" | tar -xz -C "$(dirname -- "$vale_bin")" vale
+  "$vale_bin" --version
 }
 
 printf 'Syncing Python environment...\n'
@@ -55,9 +60,9 @@ fi
 uv sync --locked --all-groups
 uv run prek install
 
-printf 'Installing Vale if needed...\n'
+printf 'Installing Vale %s if needed...\n' "$vale_version"
 install_vale
-vale sync
+"$vale_bin" sync
 
 printf 'Installing npm dependencies...\n'
 if ! command -v npm >/dev/null 2>&1; then

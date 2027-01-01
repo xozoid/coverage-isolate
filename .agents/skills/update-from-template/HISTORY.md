@@ -2,7 +2,7 @@
 
 Template-Source: `xozoid/python-template`
 
-Template-Revision: `0030edeab484b22453a1ddc9e3ba14763bb1cd54`
+Template-Revision: `fbff5300d85a33a12a81e2cad8a48ff6c59fbad4`
 
 The revision is the full upstream template commit last fully applied to this project. It
 is not a commit from the target repository. Adoption sets the initial revision to the
@@ -24,15 +24,25 @@ or no longer relevant.
   `.agents/skills/project-initialization/SKILL.md`: Did not add this skill because
   project initialization is complete and that workflow is not applicable here. The later
   initialization changes were reviewed through
-  `0030edeab484b22453a1ddc9e3ba14763bb1cd54`, including the coverage and isolated-test
-  checklist changes. The skill remains inapplicable after adoption and is still
-  intentionally omitted.
+  `fbff5300d85a33a12a81e2cad8a48ff6c59fbad4`, including the coverage, isolated-test,
+  fixture, integration, and wheel-check checklist changes. The skill remains
+  inapplicable after adoption and is still intentionally omitted.
 
 - `70707cf5461cab757f9f3274753c34f67880d4bd`, `tests/conftest.py`: The template adds a
   fixture that copies test data based on test names. This project uses its own test tree
-  fixture and existing data layout, so the additional fixture is unnecessary.
+  fixture and existing data layout, so the additional fixture remains unnecessary after
+  reviewing the extracted data fixture through
+  `fbff5300d85a33a12a81e2cad8a48ff6c59fbad4`.
 - `7b94d5fe2b82b012bada2e4c548f928149a04583`, `.github/workflows/ci.yml`,
   `pyproject.toml`, and contributor documentation: The template enables its installed
   coverage-isolate plugin for isolated coverage. This project develops that plugin and
   already tests its behavior extensively; its aggregate coverage run deliberately
-  disables the plugin. Preserve the project-specific coverage workflow and dependencies.
+  disables the plugin. Later CI changes through
+  `fbff5300d85a33a12a81e2cad8a48ff6c59fbad4` preserve this project-specific coverage
+  workflow and dependencies.
+
+- `fbff5300d85a33a12a81e2cad8a48ff6c59fbad4`, `tests/fixtures/`, `pyproject.toml`, and
+  `uv.lock`: The template's clock and data fixture bundles and `time-machine` dependency
+  are unnecessary for this project's existing fixtures and test layout.
+- `fbff5300d85a33a12a81e2cad8a48ff6c59fbad4`, `pyproject.toml`: Retain the project's
+  strict basedpyright diagnostics rather than disabling checks that overlap with Ruff.

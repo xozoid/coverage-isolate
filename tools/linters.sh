@@ -30,10 +30,10 @@ run_codespell() {
 run_check "codespell (gitignore-aware)" run_codespell
 
 run_vale() {
-  vale sync || return
+  uv run --no-sync vale sync || return
   git ls-files --cached --others --exclude-standard -z -- \
     '*.md' '*.rst' '*.adoc' '*.txt' ':(exclude).vale/**' ':(exclude)tests/data/**' \
-    | xargs -0 vale --minAlertLevel=error --output=line
+    | xargs -0 uv run --no-sync vale --minAlertLevel=error --output=line
 }
 
 run_check "Vale (errors only, gitignore-aware)" run_vale

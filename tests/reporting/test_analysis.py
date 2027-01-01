@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import runpy
 from typing import TYPE_CHECKING, cast
-from unittest.mock import patch
 
 import coverage
 import pytest
@@ -273,6 +272,7 @@ def choose(value):
 def test_json_report_error_is_wrapped_as_coverage_report_error(
     tmp_path: Path,
     write_test_tree: WriteTestTree[TreePaths],
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     root, (source,), _ = write_test_tree(("subject.py", "value = 1"))
     data_file = tmp_path / ".coverage"
@@ -286,42 +286,49 @@ def test_json_report_error_is_wrapped_as_coverage_report_error(
     loaded = coverage.Coverage(data_file=data_file, config_file=False)
     loaded.load()
 
-    with (
-        patch.object(loaded, "json_report", side_effect=OSError("report failed")),
-        pytest.raises(
-            CoverageReportError,
-            match="Could not analyze isolated coverage",
-        ),
+    def fail_report(*args: object, **kwargs: object) -> None:
+        message = "report failed"
+        raise OSError(message)
+
+    monkeypatch.setattr(loaded, "json_report", fail_report)
+    with pytest.raises(
+        CoverageReportError,
+        match="Could not analyze isolated coverage",
     ):
         reporting.analyze_coverage(loaded, {source: (test_file,)}, root)
 
 
-def test_coverage_data_error_is_wrapped(tmp_path: Path) -> None:
+def test_coverage_data_error_is_wrapped(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     cov = coverage.Coverage(config_file=False)
 
-    with (
-        patch.object(
-            cov,
-            "get_data",
-            side_effect=coverage.CoverageException("data unavailable"),
-        ),
-        pytest.raises(
-            CoverageReportError,
-            match="Could not analyze isolated coverage",
-        ),
+    def fail_data() -> None:
+        message = "data unavailable"
+        raise coverage.CoverageException(message)
+
+    monkeypatch.setattr(cov, "get_data", fail_data)
+    with pytest.raises(
+        CoverageReportError,
+        match="Could not analyze isolated coverage",
     ):
         reporting.analyze_coverage(cov, {}, tmp_path)
 
 
-def test_existing_report_error_is_propagated(tmp_path: Path) -> None:
+def test_existing_report_error_is_propagated(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     source = tmp_path / "subject.py"
     error = CoverageReportError("source report missing")
     cov = coverage.Coverage(config_file=False)
 
-    with (
-        patch.object(analysis, "_analyze_source", side_effect=error),
-        pytest.raises(CoverageReportError) as raised,
-    ):
+    def fail_analysis(*args: object, **kwargs: object) -> None:
+        raise error
+
+    monkeypatch.setattr(analysis, "_analyze_source", fail_analysis)
+    with pytest.raises(CoverageReportError) as raised:
         reporting.analyze_coverage(cov, {source: ()}, tmp_path)
 
     assert raised.value is error
@@ -349,6 +356,7 @@ def test_context_outside_project_uses_absolute_path(tmp_path: Path) -> None:
 def test_report_omitting_source_raises_coverage_report_error(
     tmp_path: Path,
     write_test_tree: WriteTestTree[TreePaths],
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     _, (source,), _ = write_test_tree(
         (
@@ -365,10 +373,11 @@ def choose(value):
     cov = coverage.Coverage(data_file=data_file, config_file=False, branch=True)
     cov.load()
 
-    with (
-        patch.object(analysis, "_source_reports", return_value={"other.py": {}}),
-        pytest.raises(CoverageReportError, match="omitted source file"),
-    ):
+    def other_reports(*args: object, **kwargs: object) -> dict[str, dict[str, object]]:
+        return {"other.py": {}}
+
+    monkeypatch.setattr(analysis, "_source_reports", other_reports)
+    with pytest.raises(CoverageReportError, match="omitted source file"):
         reporting.analyze_coverage(cov, {source: (test_file,)}, tmp_path)
 
 

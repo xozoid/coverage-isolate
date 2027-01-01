@@ -23,6 +23,9 @@ formats `pyproject.toml`, and synchronizes hook revisions.
 - When changing hook revisions in `.pre-commit-config.yaml` or relevant Python tool
   versions, run the configured `sync-with-uv` hook (`uv run prek run sync-with-uv`) and
   review any resulting lockfile updates.
+- Pin Vale with the `# version:` line in `.vale.ini`; `tools/env.sh` and docs CI install
+  that release. `tools/update_dependencies.py` raises it to the latest release when it
+  can reach GitHub.
 - Check that versions agree across CI workflow setup, dependency declarations,
   `uv.lock`, `package-lock.json`, and `.pre-commit-config.yaml` where applicable. Prefer
   the existing dependency-management mechanisms over duplicating version information.

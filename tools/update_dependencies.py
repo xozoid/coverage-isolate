@@ -1,5 +1,5 @@
 #!/bin/env python
-"""Update exact-pinned Python dependencies."""
+"""Update exact-pinned Python dependencies and the pinned Vale release."""
 
 from __future__ import annotations
 
@@ -7,9 +7,15 @@ import json
 import re
 import shutil
 import subprocess  # ruff: ignore[suspicious-subprocess-import]
+import sys
 import tomllib
 from pathlib import Path
 from typing import cast
+from urllib.request import Request, urlopen
+
+VALE_LATEST_URL = "https://github.com/vale-cli/vale/releases/latest"
+_VALE_TAG_PATTERN = re.compile(r"/releases/tag/v(\d+(?:\.\d+)*)$")
+_VALE_VERSION_LINE = re.compile(r"^# version: *(\d+(?:\.\d+)*)$", re.MULTILINE)
 
 
 def replace_requirements(text: str, replacements: dict[str, str]) -> str:
@@ -135,8 +141,63 @@ def run_sync_hook(uv: str, root: Path) -> None:
         subprocess.run(command, cwd=root, check=True)  # ruff: ignore[subprocess-without-shell-equals-true]
 
 
+def latest_vale_version() -> str | None:
+    """Find the latest Vale release from GitHub's latest-release redirect.
+
+    Returns:
+        The latest version, or None if it can't be determined.
+    """
+    request = Request(VALE_LATEST_URL, method="HEAD")
+    try:
+        with urlopen(request, timeout=30) as response:  # ruff: ignore[suspicious-url-open-usage]
+            final_url = cast("str", response.url)
+    except OSError as error:
+        print(f"Skipping Vale update: {error}", file=sys.stderr)  # ruff: ignore[print]
+        return None
+    match = _VALE_TAG_PATTERN.search(final_url)
+    if match is None:
+        print(  # ruff: ignore[print]
+            f"Skipping Vale update: unexpected release URL {final_url}",
+            file=sys.stderr,
+        )
+        return None
+    return match[1]
+
+
+def update_vale_version(text: str, latest: str) -> str:
+    """Raise the `# version:` line in Vale's config to a newer release.
+
+    Returns:
+        The config text, unchanged unless `latest` is newer.
+
+    Raises:
+        ValueError: If the config has no `# version:` line.
+    """
+    match = _VALE_VERSION_LINE.search(text)
+    if match is None:
+        msg = '.vale.ini must contain a "# version: X.Y.Z" line'
+        raise ValueError(msg)
+
+    def parts(version: str) -> tuple[int, ...]:
+        return tuple(int(part) for part in version.split("."))
+
+    if parts(latest) <= parts(match[1]):
+        return text
+    return f"{text[: match.start(1)]}{latest}{text[match.end(1) :]}"
+
+
+def update_vale(root: Path) -> None:
+    """Update the pinned Vale release when the latest one can be determined."""
+    latest = latest_vale_version()
+    if latest is None:
+        return
+    config = root / ".vale.ini"
+    text = config.read_text(encoding="utf-8")
+    config.write_text(update_vale_version(text, latest), encoding="utf-8")
+
+
 def main() -> None:
-    """Resolve all exact pins and synchronize formatting and hook revisions.
+    """Resolve all exact pins, synchronize hook revisions, and update Vale.
 
     Raises:
         SystemExit: If uv is unavailable.
@@ -179,6 +240,7 @@ def main() -> None:
         check=True,
     )
     run_sync_hook(uv, root)
+    update_vale(root)
 
 
 if __name__ == "__main__":

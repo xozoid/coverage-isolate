@@ -15,14 +15,12 @@ jobs:
   vale:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - name: Install Vale
-        env:
-          GH_TOKEN: ${{ github.token }}
         run: |
-          url=$(gh api repos/vale-cli/vale/releases/latest \
-            --jq '.assets[] | select(.name | endswith("_Linux_64-bit.tar.gz")) | .browser_download_url')
-          curl -fsSL "$url" | sudo tar -xz -C /usr/local/bin vale
+          vale_version=$(sed -n 's/^# version: *//p' .vale.ini)
+          curl -fsSL "https://github.com/vale-cli/vale/releases/download/v${vale_version}/vale_${vale_version}_Linux_64-bit.tar.gz" \
+            | sudo tar -xz -C /usr/local/bin vale
           vale --version
       - name: Sync Vale styles
         run: |
