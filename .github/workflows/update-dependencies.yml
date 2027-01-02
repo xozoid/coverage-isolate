@@ -1,0 +1,41 @@
+name: Update dependencies
+
+on:
+  schedule:
+    - cron: "23 8 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: update-dependencies
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          python-version: "3.12"
+      - run: uv sync --locked --no-default-groups --group format
+      - run: python tools/update_dependencies.py
+      - name: Create pull request
+        uses: peter-evans/create-pull-request@9f65713476493cc4f5e5936bffc153e912e103d6 # v8.1.6
+        with:
+          branch: automation/update-dependencies
+          commit-message: "chore: update Python dependencies and Vale"
+          title: "chore: update Python dependencies and Vale"
+          body: |
+            Update Python dependency pins, the Vale release pin, and the lockfile, and
+            synchronize hook revisions.
+
+            Approve the workflow runs on this pull request to run CI.
+          add-paths: |
+            pyproject.toml
+            uv.lock
+            .pre-commit-config.yaml
+            .vale.ini

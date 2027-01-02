@@ -68,6 +68,22 @@ repos:
         pass_filenames: false
       - id: vale
         name: vale
-        entry: vale
+        entry: uv run --no-sync vale
         language: system
         files: \.(md|rst|txt|adoc)$
+      - id: grep-unittest
+        name: grep-unittest
+        entry: unittest
+        language: pygrep
+        files: \.py$
+      - id: no-unicode-dashes
+        name: no-unicode-dashes
+        entry: "–|—|‒|―|−|﹘|﹣|－"
+        language: pygrep
+        files: \.(adoc|css|js|md|py|rst|sh|toml|txt|yaml|yml)$
+        exclude: ^(\.pre-commit-config\.yaml|\.github/pull_request_template\.md)$
+      - id: pin-actions-to-sha
+        name: pin-actions-to-sha
+        entry: 'uses:\s+(?!\./)[^@\s]+(@(?![0-9a-f]{40}(\s|$))|\s*(?:#.*)?$)'
+        language: pygrep
+        files: ^\.github/(workflows|actions)/.*\.ya?ml$

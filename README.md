@@ -77,14 +77,14 @@ files outside the source mappings don't trigger that warning.
 ## Development setup
 
 Install Git, Python 3.12 or later, [uv](https://docs.astral.sh/uv/), Node.js 24 or later
-with npm, and Vale. From the repository root, run:
+with npm. From the repository root, run:
 
 ```sh
 tools/env.sh
 ```
 
 The script synchronizes the locked Python dependencies, installs `prek` Git hooks,
-installs Vale if it's missing (using a supported system package manager), downloads Vale
+installs the Vale release pinned in `.vale.ini` into `.venv/bin/vale`, downloads Vale
 styles, installs npm dependencies with `npm ci`, and creates `.env` and `.env.leave` if
 absent. They're for [`autoenv`](https://github.com/hyperupcall/autoenv): `.env`
 activates the project virtual environment when you enter the repository, and

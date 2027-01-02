@@ -22,6 +22,9 @@ and avoid unnecessary dependencies or abstractions.
   basedpyright, `sync-with-uv`, Vale, and Prettier.
 - Vale is intentionally disabled for agent-facing instruction files through `.vale.ini`;
   keep other writing checks active.
+- Pin third-party GitHub Actions to full commit SHAs, not tag object SHAs or tag names.
+  Resolve annotated tags to their underlying commits, and retain the version tag or
+  release branch in an adjacent comment.
 
 ## Changes and checks
 
@@ -33,3 +36,10 @@ coverage requirements.
 
 In your report, state which checks you actually ran, their results, any failures, and
 any checks you could not run.
+
+## Repository skills
+
+Use the matching workflow in `.agents/skills/` for testing, dependency maintenance,
+releases, or template updates. Use `testing` when adding or updating tests or selecting
+verification for changed source, fixtures, or test helpers. `CONTRIBUTING.md` is the
+canonical reference for setup and check commands.

@@ -3,7 +3,6 @@ from __future__ import annotations
 import runpy
 from dataclasses import replace
 from typing import TYPE_CHECKING
-from unittest.mock import patch
 
 import coverage
 import pytest
@@ -13,6 +12,7 @@ from coverage_isolate.reporting.terminal import format_terminal_report
 
 if TYPE_CHECKING:
     from pathlib import Path
+    from typing import IO
 
     from tests.helpers import TreePaths, WriteTestTree
 
@@ -53,16 +53,22 @@ if value:
         threshold=100,
     )
 
-    with patch.object(
-        coverage.Coverage,
-        "report",
-        autospec=True,
-        side_effect=coverage.Coverage.report,
-    ) as printer:
-        output = format_terminal_report(cov, report, config_file=False)
+    calls: list[list[str]] = []
+    original_report = coverage.Coverage.report
 
-    assert printer.call_count == 1
-    assert printer.call_args.kwargs["morfs"] == [str(source)]
+    def record_report(
+        instance: coverage.Coverage,
+        *,
+        morfs: list[str],
+        file: IO[str],
+    ) -> float:
+        calls.append(morfs)
+        return original_report(instance, morfs=morfs, file=file)
+
+    monkeypatch.setattr(coverage.Coverage, "report", record_report)
+    output = format_terminal_report(cov, report, config_file=False)
+
+    assert calls == [[str(source)]]
     assert "Name " in output
     assert "TOTAL " in output
     assert "100%" in output

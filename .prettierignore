@@ -3,6 +3,7 @@
 
 # Local environments and dependencies
 .venv
+.scratch
 node_modules
 
 # Generated Vale styles
