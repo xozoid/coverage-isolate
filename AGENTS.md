@@ -22,6 +22,9 @@ and avoid unnecessary dependencies or abstractions.
   basedpyright, `sync-with-uv`, Vale, and Prettier.
 - Vale is intentionally disabled for agent-facing instruction files through `.vale.ini`;
   keep other writing checks active.
+- Pin third-party GitHub Actions to full commit SHAs, not tag object SHAs or tag names.
+  Resolve annotated tags to their underlying commits, and retain the version tag or
+  release branch in an adjacent comment.
 
 ## Changes and checks
 

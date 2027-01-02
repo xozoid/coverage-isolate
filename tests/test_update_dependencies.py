@@ -85,7 +85,13 @@ def test_resolved_pins_uses_locked_version() -> None:
 
 @pytest.mark.parametrize(
     "packages",
-    [[], [{"name": "pkg", "version": "1"}, {"name": "pkg", "version": "2"}]],
+    [
+        pytest.param([], id="no-matches"),
+        pytest.param(
+            [{"name": "pkg", "version": "1"}, {"name": "pkg", "version": "2"}],
+            id="multiple-matches",
+        ),
+    ],
 )
 def test_resolved_pins_requires_single_locked_version(
     packages: list[dict[str, str]],

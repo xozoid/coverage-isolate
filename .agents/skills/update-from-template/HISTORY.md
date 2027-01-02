@@ -2,7 +2,7 @@
 
 Template-Source: `xozoid/python-template`
 
-Template-Revision: `fbff5300d85a33a12a81e2cad8a48ff6c59fbad4`
+Template-Revision: `bd41f51215bb56ea058b3a986ff0c0f0c0ebf15d`
 
 The revision is the full upstream template commit last fully applied to this project. It
 is not a commit from the target repository. Adoption sets the initial revision to the
@@ -31,8 +31,9 @@ or no longer relevant.
 - `70707cf5461cab757f9f3274753c34f67880d4bd`, `tests/conftest.py`: The template adds a
   fixture that copies test data based on test names. This project uses its own test tree
   fixture and existing data layout, so the additional fixture remains unnecessary after
-  reviewing the extracted data fixture through
-  `fbff5300d85a33a12a81e2cad8a48ff6c59fbad4`.
+  reviewing the extracted data fixture and new tree writer through
+  `bd41f51215bb56ea058b3a986ff0c0f0c0ebf15d`. The existing tree writer has different
+  content and directory semantics, and avoids adding an unused parallel fixture.
 - `7b94d5fe2b82b012bada2e4c548f928149a04583`, `.github/workflows/ci.yml`,
   `pyproject.toml`, and contributor documentation: The template enables its installed
   coverage-isolate plugin for isolated coverage. This project develops that plugin and
@@ -43,6 +44,12 @@ or no longer relevant.
 
 - `fbff5300d85a33a12a81e2cad8a48ff6c59fbad4`, `tests/fixtures/`, `pyproject.toml`, and
   `uv.lock`: The template's clock and data fixture bundles and `time-machine` dependency
-  are unnecessary for this project's existing fixtures and test layout.
+  remain unnecessary for this project's existing fixtures and test layout after review
+  through `bd41f51215bb56ea058b3a986ff0c0f0c0ebf15d`.
 - `fbff5300d85a33a12a81e2cad8a48ff6c59fbad4`, `pyproject.toml`: Retain the project's
   strict basedpyright diagnostics rather than disabling checks that overlap with Ruff.
+
+- `bd41f51215bb56ea058b3a986ff0c0f0c0ebf15d`, `pyproject.toml`, `uv.lock`, and
+  contributor documentation: The `pytest-castcheck` plugin rejects parameterized cast
+  targets and intentional pytest test doubles used by this project. A focused run with
+  the template configuration failed 27 tests, so the plugin remains omitted.

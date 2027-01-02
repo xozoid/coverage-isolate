@@ -22,6 +22,10 @@ def pytest_make_parametrize_id(
     val: object,
     argname: str,
 ) -> str | None:
+    if isinstance(val, str):
+        first_line = val.splitlines()[0] if val else ""
+        prefix = first_line.strip()[:40]
+        return prefix + "..." if prefix != val else prefix
     if isinstance(val, dt.date):
         return val.isoformat()
     if isinstance(val, Iterable | Decimal | Path):
